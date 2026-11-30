@@ -80,43 +80,22 @@ if (-not $info) {
 }
 $site = @{}; foreach ($k in $SiteKeys) { $v = $info.$k; $site[$k] = $(if ($null -eq $v) { '' } else { $v }) }
 
-# 로그인 응답에 현장 코드가 없으면, J-ONE 첫 화면처럼 '현장 목록'을 불러와 현장을 고름
-#   (현장이 여럿이면 이름에 $SiteHint 가 든 현장, 없으면 첫 현장)
-$SiteHint = '검단'
-function Find-Proj($o, $acc) {
-  if ($null -eq $o) { return }
-  if ($o -is [array]) { foreach ($x in $o) { Find-Proj $x $acc }; return }
-  if ($o -is [pscustomobject]) {
-    if ("$($o.PROJ_CODE)".Trim()) { [void]$acc.Add($o) }
-    foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [array] -or $p.Value -is [pscustomobject]) { Find-Proj $p.Value $acc } }
-  }
-}
-$projNote = ''
-if (-not "$($site.PROJ_CODE)".Trim()) {
-  $found = New-Object System.Collections.ArrayList; $tried = @()
-  foreach ($path in '/rest/common/mainForCpnTypeAToP/selectProjLst.do', '/common/mainForCpnTypeAToP/selectProjLst.do', '/rest/common/mainForCpnTypeAToP/selectInitDat.do', '/common/mainForCpnTypeAToP/selectInitDat.do') {
-    try { $pj = (Send-Json "$Jone$path" @{} $s) | ConvertFrom-Json; Find-Proj $pj $found; $tried += "$($path.Split('/')[-1])=ok" } catch { $tried += "$($path.Split('/')[-1])=err" }
-    if ($found.Count) { break }
-  }
-  $pick = @($found | Where-Object { "$($_.PROJ_NAME)" -like "*$SiteHint*" }) + @($found) | Select-Object -First 1
-  if ($pick) {
-    foreach ($k in $SiteKeys) { $v = $pick.$k; if ($null -ne $v -and "$v" -ne '') { $site[$k] = $v } }
-    if (-not "$($site.COMPANY_ID)".Trim() -and $info.COMPANY_ID) { $site.COMPANY_ID = $info.COMPANY_ID }
-    $projNote = "현장 목록 $($found.Count)곳 중 [$($pick.PROJ_NAME)]"
-  } else {
-    $projNote = "현장 목록을 찾지 못함 ($($tried -join ' '))"
-  }
-  Write-Host $projNote
-}
+# 우리 현장 코드: J-ONE '출입시간 조회' 화면이 보내는 값 그대로 (2026-12-01 운영자가 개발자 도구에서 복사)
+#   로그인 응답에는 현장 정보가 없어서 고정값을 씀. 현장이 바뀌면 이 네 줄만 고치면 됨
+$Site = [ordered]@{ COMPANY_ID = 312727; PROJ_CODE = 'R0065'; PROJ_NAME = '인천검단AA25BL 공동주택 신축공사'; PROJ_DEPT_NO = 79388;
+  PROJ_DEPT_NM = '인천검단AA25BL 공동주택 신축공사'; PC_CD = 'P'; P_COMPANY_ID = ''; P_COMPANY_NM = ''; P_PROJ_CODE = ''; P_PROJ_NAME = ''; P_PROJ_DEPT_NO = ''; P_PROJ_DEPT_NM = '' }
+foreach ($k in $SiteKeys) { $v = $info.$k; if ($null -ne $v -and "$v" -ne '') { $Site[$k] = $v } }   # 로그인 응답에 값이 오면 그쪽을 씀
+$site = $Site
+$projNote = "현장 [$($site.PROJ_NAME)]"
 
 # 2) 하루치 출입시간 (1000줄씩)
 function Get-Day([string]$date, [string]$fmt) {
   $d = $(if ($fmt -eq 'compact') { $date -replace '-', '' } else { $date })
   $rows = New-Object System.Collections.ArrayList; $seen = @{}
-  for ($idx = 0; $idx -lt 20000; $idx += $Page) {
-    $q = @{}; foreach ($k in $site.Keys) { $q[$k] = $site[$k] }
+  for ($idx = 1; $idx -lt 20000; $idx += $Page) {   # J-ONE은 1번째 줄부터 셈
+    $q = [ordered]@{}; foreach ($k in $site.Keys) { $q[$k] = $site[$k] }
     $q.LAZY_IDX = $idx; $q.LAZY_LTH = $Page; $q.WORK_BEG_DATE = $d; $q.WORK_END_DATE = $d
-    $q.COOP_COMPANY_ID = ''; $q.COOP_COMPANY_NAME = ''; $q.MOBILE_PL_AUTH_STS = ''; $q.NACDNT_TF = ''; $q.DLY_WK_TF = ''; $q.COND_TEXT = ''
+    $q.COOP_COMPANY_ID = ''; $q.COOP_COMPANY_NAME = ''; $q.MOBILE_PL_AUTH_STS = 'ALL'; $q.NACDNT_TF = 'ALL'; $q.DLY_WK_TF = 'ALL'; $q.COND_TEXT = ''
     $j = (Send-Json "$Jone/wtlb/rtrvCmgTime/selectMain.do" @{ wdmScAll = $q } $s) | ConvertFrom-Json
     if ($null -eq $j.wdlMain) { throw '출입시간 조회 응답에 목록이 없습니다' }
     $list = @($j.wdlMain)
