@@ -21,7 +21,7 @@ import join from './routes/join.js';
 import perms from './routes/perms.js';
 import calfeed from './routes/calfeed.js';
 import dash from './routes/dash.js';
-import { joneSync } from './lib/jone.js';
+import { joneAuto } from './lib/jone.js';
 
 const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash];
 
@@ -54,6 +54,6 @@ export default {
     const k = new Date((event.scheduledTime || Date.now()) + 9 * 3600e3), hh = k.getUTCHours(), mm = k.getUTCMinutes();
     if (k.getUTCDay() === 1 && hh === 3 && mm < 10) return ctx.waitUntil(runBackup(env, 'auto'));
     const jone = (hh === 8 && mm >= 20 && mm < 30) || (((hh >= 6 && hh < 18) || (hh === 18 && mm < 40)) && (mm < 10 || (mm >= 30 && mm < 40)));
-    if (jone) ctx.waitUntil(joneSync(env, { withYesterday: hh < 7 }));
+    if (jone) ctx.waitUntil(joneAuto(env, { withYesterday: hh < 7 }));
   },
 };

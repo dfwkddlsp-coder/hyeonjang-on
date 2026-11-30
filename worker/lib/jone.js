@@ -26,20 +26,22 @@ function cookiesOf(res) {
 async function post(path, data, cookie) {
   const r = await fetch(BASE + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json; charset=UTF-8', accept: 'application/json', referer: BASE + '/', ...(cookie ? { cookie } : {}) },
+    headers: { 'content-type': 'application/json; charset=UTF-8', accept: 'application/json', ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(data),
   });
   const text = await r.text();
   return { r, j: parse(text), text };
 }
+/** 오류 화면 앞부분 (원인 확인용 · 태그 빼고 120자) */
+const snip = (t) => String(t || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 const first = (v) => (Array.isArray(v) ? v[0] : v) || null;
 const msgOf = (j) => (j && (j.rsMsg || j.msg || j.message || (j.wdmRs && j.wdmRs.rsMsg))) || '';
 
 /** 로그인 → { cookie, info } (info = 로그인 응답의 사용자·현장 정보) */
 export async function joneLogin(env) {
   if (!env.JONE_ID || !env.JONE_PW) throw new Error('J-ONE 계정이 등록되지 않았습니다 (JONE_ID / JONE_PW)');
-  const { r, j } = await post('/common/login.do', { wdmScLogin: { USER_ID: env.JONE_ID, PASS_ID: env.JONE_PW } });
-  if (!j) throw new Error(`J-ONE 로그인 응답을 읽지 못했습니다 (${r.status})`);
+  const { r, j, text } = await post('/common/login.do', { wdmScLogin: { USER_ID: env.JONE_ID, PASS_ID: env.JONE_PW } });
+  if (!j) throw new Error(`J-ONE 로그인 응답을 읽지 못했습니다 (${r.status}${r.headers.get('server') ? ' ' + r.headers.get('server') : ''}): ${snip(text)}`);
   const info = first(j.wdmLogin);
   if (!info || !Object.keys(info).length) throw new Error('J-ONE 로그인 실패' + (msgOf(j) ? ': ' + msgOf(j) : ''));
   return { cookie: cookiesOf(r), info, keys: Object.keys(j) };
@@ -75,6 +77,13 @@ async function put(env, id, data) {
     ON CONFLICT(store,id) DO UPDATE SET data=excluded.data, deleted=0, updated_at=excluded.updated_at`).bind(STORE, id, JSON.stringify(data), t).run();
 }
 export const joneGet = async (env, id) => parse((await env.DB.prepare('SELECT data FROM docs WHERE store=? AND id=?').bind(STORE, id).first() || {}).data);
+
+/** 자동(cron) 가져오기: 마지막 시도가 실패면 멈춤 (계정 잠김 방지). 화면의 ↻로 한 번 성공하면 다시 돎 */
+export async function joneAuto(env, opts) {
+  const st = await joneGet(env, 'status');
+  if (st && !st.ok && st.err) return st;
+  return joneSync(env, opts);
+}
 
 /** 오늘(+ 아침 첫 실행이면 어제도 마무리) 가져와 저장. 결과·오류는 'status'에 남김 */
 export async function joneSync(env, { withYesterday = false } = {}) {
