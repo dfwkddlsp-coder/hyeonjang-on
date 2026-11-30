@@ -40,7 +40,9 @@ Write-Host ''
 Write-Host "작업 스케줄러에 '$Task' 등록됨." -ForegroundColor Green
 Write-Host '지금 한 번 실행해 봅니다…'
 Write-Host ''
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'jone-sync.ps1') -Force
+$ErrorActionPreference = 'Continue'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'jone-sync.ps1') -Force 2>&1 | ForEach-Object { Write-Host $_ }
+Write-Host "(끝난 코드: $LASTEXITCODE)"
 Write-Host ''
 Write-Host "기록 파일: $Dir\log.txt"
 Write-Host '위에 "출입 N명 보냄"이 나오면 끝입니다. 현장ON 안전현황 화면에 숫자가 나옵니다.' -ForegroundColor Cyan

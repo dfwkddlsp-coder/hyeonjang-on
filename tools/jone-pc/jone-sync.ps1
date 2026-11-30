@@ -7,7 +7,8 @@ param([switch]$Force)   # -Force: 시간·실패 대기를 무시하고 지금 �
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Dir = Join-Path $env:LOCALAPPDATA 'HyeonjangOn\jone'   # 설치.cmd가 계정을 저장한 곳 (시험.cmd로 압축 푼 폴더에서 돌려도 같은 계정을 씀)
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 $CredFile = Join-Path $Dir 'jone.cred'
 $StateFile = Join-Path $Dir 'state.txt'
 $LogFile = Join-Path $Dir 'log.txt'
