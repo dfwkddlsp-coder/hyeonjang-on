@@ -1,0 +1,115 @@
+﻿# 현장ON — J-ONE 출입시간을 읽어 현장ON 안전현황으로 보냄 (사무실 PC, 작업 스케줄러가 06:00~18:30 30분마다 + 08:20 실행)
+# - J-ONE에는 로그인하고 '출입시간 조회'를 읽기만 함. 저장·수정·승인 같은 요청은 없음.
+# - 보내는 칸: 성명, 생년월일, 협력사, 출근, 퇴근. 연락처는 보내지 않음.
+# - 계정·전송 키: 같은 폴더 jone.cred (이 PC의 이 Windows 사용자만 풀 수 있게 암호화, DPAPI).
+# - 로그인이 거절되면(비밀번호 바뀜 등) 그날은 다시 시도하지 않음 → 계정 잠김 방지. 설치.cmd를 다시 실행하면 재개.
+param([switch]$Force)   # -Force: 시간·실패 대기를 무시하고 지금 한 번 (설치 직후 확인용)
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$CredFile = Join-Path $Dir 'jone.cred'
+$StateFile = Join-Path $Dir 'state.txt'
+$LogFile = Join-Path $Dir 'log.txt'
+$Jone = 'https://next.mykosha.com'
+$SiteKeys = 'COMPANY_ID','PROJ_CODE','PROJ_NAME','PROJ_DEPT_NO','PROJ_DEPT_NM','PC_CD','P_COMPANY_ID','P_COMPANY_NM','P_PROJ_CODE','P_PROJ_NAME','P_PROJ_DEPT_NO','P_PROJ_DEPT_NM'
+$Page = 1000
+
+function Write-Log([string]$m) {
+  $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $m
+  Add-Content -Path $LogFile -Value $line -Encoding UTF8
+  $all = @(Get-Content -Path $LogFile -Encoding UTF8)
+  if ($all.Count -gt 400) { $all | Select-Object -Last 300 | Set-Content -Path $LogFile -Encoding UTF8 }
+  Write-Host $line
+}
+function Read-State {
+  $s = @{ failDate = ''; fmt = 'compact' }
+  if (Test-Path $StateFile) { foreach ($l in Get-Content $StateFile) { $kv = $l -split '=', 2; if ($kv.Count -eq 2) { $s[$kv[0]] = $kv[1] } } }
+  return $s
+}
+function Save-State($s) { ($s.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) | Set-Content -Path $StateFile -Encoding ASCII }
+function Read-Cred {
+  $sec = Get-Content -Path $CredFile | ConvertTo-SecureString
+  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  try { return ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) | ConvertFrom-Json) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+# JSON 보내고 받은 글을 UTF-8로 읽음 (PowerShell 5.1은 글자 깨짐 방지를 위해 직접 읽어야 함)
+function Send-Json([string]$url, $obj, $session, $headers) {
+  $p = @{ Uri = $url; Method = 'Post'; Body = [Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 6 -Compress));
+          ContentType = 'application/json; charset=UTF-8'; UseBasicParsing = $true; TimeoutSec = 40 }
+  if ($session) { $p.WebSession = $session }
+  if ($headers) { $p.Headers = $headers }
+  $r = Invoke-WebRequest @p
+  $ms = $r.RawContentStream; $ms.Position = 0
+  return (New-Object IO.StreamReader($ms, [Text.Encoding]::UTF8)).ReadToEnd()
+}
+function First($v) { if ($v -is [array]) { if ($v.Count) { return $v[0] } else { return $null } } return $v }
+function Push($cred, $body) {
+  $txt = Send-Json ($cred.server.TrimEnd('/') + '/api/jone/push') $body $null @{ Authorization = 'Bearer ' + $cred.key }
+  return ($txt | ConvertFrom-Json)
+}
+
+$st = Read-State
+$now = Get-Date
+$today = $now.ToString('yyyy-MM-dd')
+if (-not $Force) {
+  if ($now.Hour -lt 6 -or $now.Hour -ge 19) { exit 0 }
+  if ($st.failDate -eq $today) { exit 0 }   # 오늘 로그인이 거절됨 → 내일까지 쉼
+}
+if (-not (Test-Path $CredFile)) { Write-Log '계정 파일이 없습니다. 설치.cmd를 다시 실행하세요.'; exit 1 }
+$cred = Read-Cred
+
+# 1) J-ONE 로그인
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+try {
+  $lj = (Send-Json "$Jone/common/login.do" @{ wdmScLogin = @{ USER_ID = $cred.id; PASS_ID = $cred.pw } } $s) | ConvertFrom-Json
+} catch {
+  $m = "J-ONE에 접속하지 못했습니다: $($_.Exception.Message)"
+  Write-Log $m; try { Push $cred @{ err = $m } | Out-Null } catch {}
+  exit 1
+}
+$info = First $lj.wdmLogin
+if (-not $info) {
+  $msg = @($lj.rsMsg, $lj.msg, $lj.message) | Where-Object { $_ } | Select-Object -First 1
+  $m = "J-ONE 로그인 거절" + $(if ($msg) { ": $msg" } else { '' }) + " — 오늘은 다시 시도하지 않습니다 (비밀번호가 바뀌었으면 설치.cmd 다시 실행)"
+  $st.failDate = $today; Save-State $st
+  Write-Log $m; try { Push $cred @{ err = $m } | Out-Null } catch {}
+  exit 1
+}
+$site = @{}; foreach ($k in $SiteKeys) { $v = $info.$k; $site[$k] = $(if ($null -eq $v) { '' } else { $v }) }
+
+# 2) 하루치 출입시간 (1000줄씩)
+function Get-Day([string]$date, [string]$fmt) {
+  $d = $(if ($fmt -eq 'compact') { $date -replace '-', '' } else { $date })
+  $rows = New-Object System.Collections.ArrayList; $seen = @{}
+  for ($idx = 0; $idx -lt 20000; $idx += $Page) {
+    $q = @{}; foreach ($k in $site.Keys) { $q[$k] = $site[$k] }
+    $q.LAZY_IDX = $idx; $q.LAZY_LTH = $Page; $q.WORK_BEG_DATE = $d; $q.WORK_END_DATE = $d
+    $q.COOP_COMPANY_ID = ''; $q.COOP_COMPANY_NAME = ''; $q.MOBILE_PL_AUTH_STS = ''; $q.NACDNT_TF = ''; $q.DLY_WK_TF = ''; $q.COND_TEXT = ''
+    $j = (Send-Json "$Jone/wtlb/rtrvCmgTime/selectMain.do" @{ wdmScAll = $q } $s) | ConvertFrom-Json
+    if ($null -eq $j.wdlMain) { throw '출입시간 조회 응답에 목록이 없습니다' }
+    $list = @($j.wdlMain)
+    foreach ($x in $list) {
+      $key = "$($x.WK_NO)|$($x.WK_NAME)|$($x.BD)|$($x.WORK_DATE)|$($x.ATTEND_TIME)"
+      if ($seen.ContainsKey($key) -or -not "$($x.WK_NAME)".Trim()) { continue }
+      $seen[$key] = 1
+      [void]$rows.Add([ordered]@{ n = "$($x.WK_NAME)".Trim(); b = "$($x.BD)".Trim(); co = "$($x.COOP_COMPANY_NAME)".Trim(); t = "$($x.ATTEND_TIME)".Trim(); o = "$($x.LO_TIME)".Trim() })
+    }
+    if ($list.Count -lt $Page) { break }
+  }
+  return ,$rows
+}
+
+$dates = @($today); if ($now.Hour -lt 7) { $dates = @($now.AddDays(-1).ToString('yyyy-MM-dd'), $today) }
+foreach ($date in $dates) {
+  try {
+    try { $rows = Get-Day $date $st.fmt }
+    catch { $alt = $(if ($st.fmt -eq 'compact') { 'dash' } else { 'compact' }); $rows = Get-Day $date $alt; $st.fmt = $alt; Save-State $st }
+    $r = Push $cred @{ date = $date; rows = @($rows) }
+    Write-Log "$date 출입 $($r.n)명 보냄"
+  } catch {
+    $m = "$date 출입시간을 읽거나 보내지 못했습니다: $($_.Exception.Message)"
+    Write-Log $m; try { Push $cred @{ err = $m } | Out-Null } catch {}
+  }
+}
+if ($st.failDate) { $st.failDate = ''; Save-State $st }

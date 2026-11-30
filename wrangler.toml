@@ -21,10 +21,9 @@ migrations_dir = "migrations"
 binding = "PHOTOS"
 bucket_name = "hyeonjang-on-photos"
 
-# 10분마다 깨어나 할 일을 고름 (무료 요금제는 계정 전체 cron 5개라 하나로 합침, worker/index.js scheduled):
-#  매주 월요일 03:00 KST 서버 자동 백업 · J-ONE 출입 기록 매일 08:20 KST + 06:00~18:30 KST 30분마다
+# 매주 월요일 03:00 KST (일요일 18:00 UTC) 서버 자동 백업
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["0 18 * * SUN"]
 
 [observability]
 enabled = true

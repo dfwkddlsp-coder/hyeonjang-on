@@ -70,7 +70,7 @@ function dashMini(s,eq,c){const miss=eq.list.filter(x=>x.st==='no'||x.st==='bad'
 /* 안전현황 판 (home=true: 홈 화면 맨 위에 넣는 판 · 폰에서는 요약만) */
 function dashBoard(home){
   const t=today(),d=DASH.data,att=d&&d.date===t?d:null,s=dashStats(att?att.rows:[]),eq=dashEquip(),c=dashCfg();
-  const st=d&&d.status,joneTxt=!d?(DASH.err?'출입 기록을 불러오지 못했습니다':'출입 기록 불러오는 중…'):st&&!st.ok&&st.err?`J-ONE 가져오기 실패 (${h(st.err)})`:att&&att.at?`출입시간 기준 · ${dashTime(att.at)} 갱신`:'오늘 출입 기록이 아직 없습니다';
+  const st=d&&d.status,joneTxt=!d?(DASH.err?'출입 기록을 불러오지 못했습니다':'출입 기록 불러오는 중…'):st&&!st.pc?'J-ONE 자동 전송이 꺼져 있습니다 (설정 → 데이터·백업)':st&&!st.ok&&st.err&&st.tried>(att&&att.at||0)?`J-ONE 가져오기 실패 (${h(st.err)})`:att&&att.at?`출입시간 기준 · ${dashTime(att.at)} 사무실 PC 전송`:'오늘 출입 기록이 아직 없습니다';
   const dt=new Date(),ds=`${dt.getFullYear()}.${pad(dt.getMonth()+1)}.${pad(dt.getDate())} (${WD[dt.getDay()]})`;
   const ag=[{l:'40세 미만',v:s.band[0],c:DASH_COL[1]},{l:'40대',v:s.band[1],c:DASH_COL[0]},{l:'50대',v:s.band[2],c:DASH_COL[2]},{l:'60세 이상',v:s.band[3],c:DASH_COL[3]},...(s.band[4]?[{l:'나이 모름',v:s.band[4],c:'var(--ds-mu)'}]:[])];
   const natE=Object.entries(s.nat).sort((a,b)=>(a[0]==='국적 미입력')-(b[0]==='국적 미입력')||b[1]-a[1]);
@@ -85,9 +85,9 @@ function dashBoard(home){
   return `<div class="ds-wrap${home?' ds-home':''}"><div class="ds ${h(DASH.theme)}" id="ds">
    <div class="ds-top"><b>일일 안전현황</b><span class="ds-sub">${h(S.site||'')} · ${ds}</span>
     <div class="ds-r"><span class="ds-sub">${joneTxt}</span>
-     <button type="button" class="ds-btn" id="dsRe" title="J-ONE에서 다시 가져오기">↻</button>
+     <button type="button" class="ds-btn" id="dsRe" title="새로 고침">↻</button>
      <button type="button" class="ds-btn" data-th="">☾</button><button type="button" class="ds-btn" data-th="mid">◐</button><button type="button" class="ds-btn" data-th="lt">☀</button>
-     <button type="button" class="ds-btn" id="dsFs" title="전체 화면">⛶</button>${isAdmin()?'<button type="button" class="ds-btn" id="dsTest" title="J-ONE 연결 시험">시험</button>':''}</div></div>
+     <button type="button" class="ds-btn" id="dsFs" title="전체 화면">⛶</button></div></div>
    ${home?dashMini(s,eq,c,joneTxt):''}
    <div class="ds-g">
     <div class="ds-c ds-hero"><div class="ds-h">오늘 출역</div>
@@ -123,9 +123,7 @@ function dashBoard(home){
 function dashBind(){
   $$('[data-th]',V$()).forEach(b=>b.onclick=()=>{DASH.theme=b.dataset.th;try{localStorage.setItem('dashTheme',DASH.theme)}catch(e){}$('#ds').className='ds '+DASH.theme});
   $('#dsFs').onclick=()=>{const el=$('#ds');if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(()=>{})};
-  $('#dsRe').onclick=async()=>{if(DASH.busy)return;DASH.busy=true;toast('J-ONE에서 가져오는 중…');
-    try{const r=await api('dash/refresh',{});if(r.skipped)toast('5분 안에 이미 가져왔습니다');else if(!r.ok)toast('가져오지 못했습니다: '+(r.err||''));await dashLoad()}catch(e){toast(e.message)}finally{DASH.busy=false}};
-  if($('#dsTest'))$('#dsTest').onclick=async()=>{toast('J-ONE 연결 시험 중…');try{const r=await api('jone/test',{});openModal('J-ONE 연결 시험',`<pre class="small" style="white-space:pre-wrap">${h(JSON.stringify(r,null,1))}</pre>`)}catch(e){toast(e.message)}};
+  $('#dsRe').onclick=()=>{toast('새로 불러옵니다');dashLoad()};
   dashFit();if(!DASH.fitBound){DASH.fitBound=1;addEventListener('resize',()=>{if(cur==='dash'||cur==='home')dashFit()});document.addEventListener('fullscreenchange',()=>setTimeout(dashFit,100))}
   if($('#dsMore'))$('#dsMore').onclick=()=>go('dash');
   if(!DASH.data&&!DASH.err)dashLoad();
@@ -137,3 +135,17 @@ R.dash=()=>{V$().innerHTML=dashBoard(false);dashBind()};
 /* 장비 카드·종류 칸: 줄바꿈 없이 들어가게 글자를 넘치는 만큼 줄임 (최소 65%, 그래도 넘치면 … ) */
 function dashFit(){for(const el of $$('.ds-et>div,.ds-tc>span',V$())){el.style.fontSize='';const f0=parseFloat(getComputedStyle(el).fontSize);let f=f0;while(el.scrollWidth>el.clientWidth+1&&f>f0*.65){f-=f0*.05;el.style.fontSize=f+'px'}}}
 async function dashLoad(){try{DASH.data=await api('dash');DASH.err=''}catch(e){DASH.err=e.message||'오류'}if(cur==='dash')R.dash();else if(cur==='home'&&!NAV.modal)R.home()}
+
+/* 설정 → 데이터·백업 (운영자): 사무실 PC가 J-ONE 출입 기록을 보낼 때 쓰는 전송 키 (tools/jone-pc/설치.cmd 에 붙여 넣음) */
+{const f=R.settings;R.settings=(...a)=>{f(...a);if(!SERVER||!isAdmin())return;
+  V$().insertAdjacentHTML('beforeend',`<section class="st" data-st="data"><div class="card" id="joneCard"><b>J-ONE 자동 전송 (사무실 PC)</b>
+   <div class="small muted" style="margin:4px 0 8px">사무실 모니터 PC가 06:00~18:30 30분마다(+08:20) J-ONE 출입시간을 읽어 안전현황으로 보냅니다. 키는 그 PC 설치 때 한 번 붙여 넣습니다.</div>
+   <div id="joneSt" class="small">확인 중…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn sm" id="joneNew">전송 키 새로 만들기</button><button type="button" class="btn sm ghost" id="joneOff">끄기</button></div></div></section>`);
+  const tm=ms=>ms?new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'없음';
+  const show=async()=>{try{const r=await api('jone/key');$('#joneSt').innerHTML=r.on?`켜짐 · 키 발급 ${tm(r.at)} · 마지막 전송 ${tm(r.last)}${r.err&&!r.ok?`<br><span style="color:var(--red)">마지막 오류: ${h(r.err)}</span>`:''}`:'꺼짐 — 키를 만들어 사무실 PC에 설치하세요';$('#joneOff').hidden=!r.on}catch(e){$('#joneSt').textContent=e.message}};
+  $('#joneNew').onclick=async()=>{if(!confirm('새 키를 만들면 지금 쓰는 키는 바로 멈춥니다. 만들까요?'))return;try{const r=await api('jone/key',{});
+    openModal('J-ONE 전송 키',`<p class="small">사무실 PC에서 <b>설치.cmd</b>를 실행하고 물어보면 아래 키를 붙여 넣으세요. <b>이 창을 닫으면 다시 볼 수 없습니다.</b></p>
+     <input class="inp" id="joneKey" readonly value="${h(r.key)}" style="font-family:monospace;font-size:13px"><button type="button" class="btn" id="joneCopy" style="margin-top:10px;width:100%">복사</button>`);
+    $('#joneCopy').onclick=()=>{const i=$('#joneKey');i.select();try{navigator.clipboard.writeText(i.value).then(()=>toast('복사했습니다'),()=>document.execCommand('copy'))}catch(e){document.execCommand('copy')}};show()}catch(e){toast(e.message)}};
+  $('#joneOff').onclick=async()=>{if(!confirm('끄면 사무실 PC가 보내도 받지 않습니다. 끌까요?'))return;try{await api('jone/key',{off:true});toast('껐습니다');show()}catch(e){toast(e.message)}};
+  show()}}

@@ -21,7 +21,6 @@ import join from './routes/join.js';
 import perms from './routes/perms.js';
 import calfeed from './routes/calfeed.js';
 import dash from './routes/dash.js';
-import { joneAuto } from './lib/jone.js';
 
 const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash];
 
@@ -49,11 +48,8 @@ export default {
       return json({ error: '서버 오류' }, 500);
     }
   },
-  // 10분마다: 월요일 03:00(한국시간) 자동 백업 → R2 backups/ · 06:00~18:30 30분마다와 08:20에 J-ONE 출입 기록 (wrangler.toml crons)
+  // 매주 월요일 03:00(한국시간) 자동 백업 → R2 backups/ (J-ONE 출입 기록은 사무실 PC가 보냄, tools/jone-pc)
   async scheduled(event, env, ctx) {
-    const k = new Date((event.scheduledTime || Date.now()) + 9 * 3600e3), hh = k.getUTCHours(), mm = k.getUTCMinutes();
-    if (k.getUTCDay() === 1 && hh === 3 && mm < 10) return ctx.waitUntil(runBackup(env, 'auto'));
-    const jone = (hh === 8 && mm >= 20 && mm < 30) || (((hh >= 6 && hh < 18) || (hh === 18 && mm < 40)) && (mm < 10 || (mm >= 30 && mm < 40)));
-    if (jone) ctx.waitUntil(joneAuto(env, { withYesterday: hh < 7 }));
+    ctx.waitUntil(runBackup(env, 'auto'));
   },
 };

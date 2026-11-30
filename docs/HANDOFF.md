@@ -25,7 +25,7 @@ keep changes small and behavior-preserving unless the operator asks for more.
 | 문서함 PDFs, 사진대지, 점검표, categories | `features/cat-rules.js`, `cat-records.js`, `cat-config.js`, `cat-plans.js`, `site-config.js`; shared photo picker `core/photo-inputs.js` | `routes/files.js` |
 | Excel import/export | `core/excel.js`, `features/registers.js`, `features/vuln.js` | `routes/docs.js` (`import` flag) |
 | 일정표 (홈 공지 띠, 월간 달력, 월별 .ics 받기, 빠른 입력, 엑셀 계획서·KOSHA 당직자 명단·당직 달력표) | `features/sched-rules.js` (공통: 조회·일정 한 줄), `sched-banner.js` (`R.home`/`R.eqcheck` 감쌈), `sched-screen.js` (`R.schedule`), `sched-cal.js` (달력·받기), `sched-sub.js` + 서버 `routes/calfeed.js` (휴대폰 달력 구독, 사람별 비밀 주소), `sched-forms.js` (입력 창), `sched-excel.js` (엑셀 넣기); 순수 함수 `core/sched-text.js` · `sched-excel.js` · `sched-ics.js` (`npm run test:sched`) | `lib/policy.js` (`schedule`), 권한 `sched.view` · `sched.add` · `sched.export` |
-| 일일 안전현황 (모니터 한 화면, J-ONE 출입시간 → 대장 맞추기, 장비별 점검) | `features/dash.js` (집계·화면, 기준 `S.dash` = 설정 → 현장 기준 → 안전현황 기준) | `lib/jone.js` (J-ONE 로그인·출입시간, secret JONE_ID/JONE_PW, private store `jone`), `routes/dash.js`, cron in `wrangler.toml` + `index.js scheduled`; 권한 `dash.view` |
+| 일일 안전현황 (모니터 한 화면·홈 맨 위 판, J-ONE 출입시간 → 대장 맞추기, 장비별 점검) | `features/dash.js` (집계·화면·설정 → 데이터·백업 전송 키 카드, 기준 `S.dash`) | `routes/dash.js` (`/api/dash`, `/api/jone/push` 전송 키, `/api/jone/key` 운영자), `lib/jone.js` (private store `jone`); 가져오기는 사무실 PC `tools/jone-pc` (작업 스케줄러, Cloudflare→J-ONE은 403으로 막힘); 권한 `dash.view` |
 | Printing (A4) | `core/print.js` | — |
 | Phone push | `features/notify.js` | `lib/push.js`, `routes/push.js` |
 | 안내 봇, feedback | `features/guide.js` | `routes/guide.js` (Workers AI) |
