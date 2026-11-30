@@ -104,13 +104,25 @@ function Get-Day([string]$date, [string]$fmt) {
 
 $dates = @($today); if ($now.Hour -lt 7) { $dates = @($now.AddDays(-1).ToString('yyyy-MM-dd'), $today) }
 foreach ($date in $dates) {
+  $diag = $null
   try {
     Write-Host "$date 출입시간 읽는 중…"
+    $alt = $(if ($st.fmt -eq 'compact') { 'dash' } else { 'compact' })
     try { $rows = Get-Day $date $st.fmt }
-    catch { $alt = $(if ($st.fmt -eq 'compact') { 'dash' } else { 'compact' }); $rows = Get-Day $date $alt; $st.fmt = $alt; Save-State $st }
+    catch { $rows = Get-Day $date $alt; $st.fmt = $alt; Save-State $st }
+    if (@($rows).Count -eq 0 -and $date -eq $today) {
+      # 0명이면 다른 날짜 모양도 해 보고, 그래도 0명이면 원인 확인용 정보(칸 이름·건수, 개인정보 없음)를 현장ON에 남김
+      $n2 = 0; try { $r2 = Get-Day $date $alt; $n2 = @($r2).Count; if ($n2 -gt 0) { $rows = $r2; $st.fmt = $alt; Save-State $st } } catch { $n2 = -1 }
+      if (@($rows).Count -eq 0) {
+        $empty = ($SiteKeys | Where-Object { -not "$($site[$_])" }) -join ','
+        $names = @($info.PSObject.Properties.Name) -join ','
+        $diag = "확인용: 오늘 0명 · 빈 현장칸[$empty] · 날짜 $($st.fmt)=0 $alt=$n2 · 로그인칸[$names]"
+      }
+    }
     Write-Host "$date 출입 $(@($rows).Count)명 → 현장ON으로 보내는 중…"
     $r = Push $cred @{ date = $date; rows = @($rows) }
     Write-Log "$date 출입 $($r.n)명 보냄"
+    if ($diag) { Write-Log $diag; Push $cred @{ err = $diag } | Out-Null }
   } catch {
     $m = "$date 출입시간을 읽거나 보내지 못했습니다: $($_.Exception.Message)"
     Write-Log $m; try { Push $cred @{ err = $m } | Out-Null } catch {}
