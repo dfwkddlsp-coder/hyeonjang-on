@@ -80,6 +80,35 @@ if (-not $info) {
 }
 $site = @{}; foreach ($k in $SiteKeys) { $v = $info.$k; $site[$k] = $(if ($null -eq $v) { '' } else { $v }) }
 
+# 로그인 응답에 현장 코드가 없으면, J-ONE 첫 화면처럼 '현장 목록'을 불러와 현장을 고름
+#   (현장이 여럿이면 이름에 $SiteHint 가 든 현장, 없으면 첫 현장)
+$SiteHint = '검단'
+function Find-Proj($o, $acc) {
+  if ($null -eq $o) { return }
+  if ($o -is [array]) { foreach ($x in $o) { Find-Proj $x $acc }; return }
+  if ($o -is [pscustomobject]) {
+    if ("$($o.PROJ_CODE)".Trim()) { [void]$acc.Add($o) }
+    foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [array] -or $p.Value -is [pscustomobject]) { Find-Proj $p.Value $acc } }
+  }
+}
+$projNote = ''
+if (-not "$($site.PROJ_CODE)".Trim()) {
+  $found = New-Object System.Collections.ArrayList; $tried = @()
+  foreach ($path in '/rest/common/mainForCpnTypeAToP/selectProjLst.do', '/common/mainForCpnTypeAToP/selectProjLst.do', '/rest/common/mainForCpnTypeAToP/selectInitDat.do', '/common/mainForCpnTypeAToP/selectInitDat.do') {
+    try { $pj = (Send-Json "$Jone$path" @{} $s) | ConvertFrom-Json; Find-Proj $pj $found; $tried += "$($path.Split('/')[-1])=ok" } catch { $tried += "$($path.Split('/')[-1])=err" }
+    if ($found.Count) { break }
+  }
+  $pick = @($found | Where-Object { "$($_.PROJ_NAME)" -like "*$SiteHint*" }) + @($found) | Select-Object -First 1
+  if ($pick) {
+    foreach ($k in $SiteKeys) { $v = $pick.$k; if ($null -ne $v -and "$v" -ne '') { $site[$k] = $v } }
+    if (-not "$($site.COMPANY_ID)".Trim() -and $info.COMPANY_ID) { $site.COMPANY_ID = $info.COMPANY_ID }
+    $projNote = "현장 목록 $($found.Count)곳 중 [$($pick.PROJ_NAME)]"
+  } else {
+    $projNote = "현장 목록을 찾지 못함 ($($tried -join ' '))"
+  }
+  Write-Host $projNote
+}
+
 # 2) 하루치 출입시간 (1000줄씩)
 function Get-Day([string]$date, [string]$fmt) {
   $d = $(if ($fmt -eq 'compact') { $date -replace '-', '' } else { $date })
@@ -114,9 +143,9 @@ foreach ($date in $dates) {
       # 0명이면 다른 날짜 모양도 해 보고, 그래도 0명이면 원인 확인용 정보(칸 이름·건수, 개인정보 없음)를 현장ON에 남김
       $n2 = 0; try { $r2 = Get-Day $date $alt; $n2 = @($r2).Count; if ($n2 -gt 0) { $rows = $r2; $st.fmt = $alt; Save-State $st } } catch { $n2 = -1 }
       if (@($rows).Count -eq 0) {
-        $empty = ($SiteKeys | Where-Object { -not "$($site[$_])" }) -join ','
+        $filled = ($SiteKeys | Where-Object { "$($site[$_])" }) -join ','
         $names = @($info.PSObject.Properties.Name) -join ','
-        $diag = "확인용: 오늘 0명 · 빈 현장칸[$empty] · 날짜 $($st.fmt)=0 $alt=$n2 · 로그인칸[$names]"
+        $diag = "확인용: 오늘 0명 · $projNote · 채운 현장칸[$filled] · 날짜 $($st.fmt)=0 $alt=$n2 · 로그인칸[$names]"
       }
     }
     Write-Host "$date 출입 $(@($rows).Count)명 → 현장ON으로 보내는 중…"
