@@ -36,7 +36,7 @@ function Read-Cred {
 # JSON 보내고 받은 글을 UTF-8로 읽음 (PowerShell 5.1은 글자 깨짐 방지를 위해 직접 읽어야 함)
 function Send-Json([string]$url, $obj, $session, $headers) {
   $p = @{ Uri = $url; Method = 'Post'; Body = [Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 6 -Compress));
-          ContentType = 'application/json; charset=UTF-8'; UseBasicParsing = $true; TimeoutSec = 40 }
+          ContentType = 'application/json; charset=UTF-8'; UseBasicParsing = $true; TimeoutSec = 20 }
   if ($session) { $p.WebSession = $session }
   if ($headers) { $p.Headers = $headers }
   $r = Invoke-WebRequest @p
@@ -60,6 +60,7 @@ if (-not (Test-Path $CredFile)) { Write-Log '계정 파일이 없습니다. 설�
 $cred = Read-Cred
 
 # 1) J-ONE 로그인
+Write-Host "J-ONE 로그인 중… (최대 20초)"
 $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 try {
   $lj = (Send-Json "$Jone/common/login.do" @{ wdmScLogin = @{ USER_ID = $cred.id; PASS_ID = $cred.pw } } $s) | ConvertFrom-Json
@@ -103,8 +104,10 @@ function Get-Day([string]$date, [string]$fmt) {
 $dates = @($today); if ($now.Hour -lt 7) { $dates = @($now.AddDays(-1).ToString('yyyy-MM-dd'), $today) }
 foreach ($date in $dates) {
   try {
+    Write-Host "$date 출입시간 읽는 중…"
     try { $rows = Get-Day $date $st.fmt }
     catch { $alt = $(if ($st.fmt -eq 'compact') { 'dash' } else { 'compact' }); $rows = Get-Day $date $alt; $st.fmt = $alt; Save-State $st }
+    Write-Host "$date 출입 $(@($rows).Count)명 → 현장ON으로 보내는 중…"
     $r = Push $cred @{ date = $date; rows = @($rows) }
     Write-Log "$date 출입 $($r.n)명 보냄"
   } catch {
