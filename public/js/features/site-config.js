@@ -1,7 +1,7 @@
 // 현장ON — 현장 기준 panels: home layout, categories, form wording
 'use strict';
 /* 홈 화면 배치: 운영자가 설정 → 현장 기준에서 순서·넓게·숨기기 (모든 사용자에게 같게 적용) */
-const HL_BASE={eqcheck:'장비점검',strike:'삼진아웃',alcohol:'음주측정',workers:'근로자',equip:'장비',vuln:'취약근로자'};
+const HL_BASE={eqcheck:'장비점검',strike:'삼진아웃',alcohol:'음주측정',workers:'근로자',equip:'장비',vuln:'취약근로자',dash:'안전현황'};
 function hlNames(){const o={...HL_BASE};for(const c of docCats())o['d_'+c.k]=c.name;return o}
 function homeLayout(){const N=hlNames();
   const cur=(Array.isArray(S.homeLayout)?S.homeLayout:[]).map(it=>it&&it.k==='plans'?{...it,k:'d_plans'}:it).filter(it=>it&&N[it.k]);

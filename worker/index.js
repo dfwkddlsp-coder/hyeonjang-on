@@ -20,8 +20,10 @@ import push from './routes/push.js';
 import join from './routes/join.js';
 import perms from './routes/perms.js';
 import calfeed from './routes/calfeed.js';
+import dash from './routes/dash.js';
+import { joneSync } from './lib/jone.js';
 
-const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed];
+const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash];
 
 function match(method, path) {
   for (const [m, p, handler] of ROUTES) {
@@ -47,8 +49,11 @@ export default {
       return json({ error: '서버 오류' }, 500);
     }
   },
-  // 매주 월요일 03:00(한국시간) 자동 백업 → R2 backups/
+  // 10분마다: 월요일 03:00(한국시간) 자동 백업 → R2 backups/ · 06:00~18:30 30분마다와 08:20에 J-ONE 출입 기록 (wrangler.toml crons)
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runBackup(env, 'auto'));
+    const k = new Date((event.scheduledTime || Date.now()) + 9 * 3600e3), hh = k.getUTCHours(), mm = k.getUTCMinutes();
+    if (k.getUTCDay() === 1 && hh === 3 && mm < 10) return ctx.waitUntil(runBackup(env, 'auto'));
+    const jone = (hh === 8 && mm >= 20 && mm < 30) || (((hh >= 6 && hh < 18) || (hh === 18 && mm < 40)) && (mm < 10 || (mm >= 30 && mm < 40)));
+    if (jone) ctx.waitUntil(joneSync(env, { withYesterday: hh < 7 }));
   },
 };

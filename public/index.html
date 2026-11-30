@@ -18,12 +18,15 @@
 </head>
 <body>
 <header class="top">
+  <button id="menuBtn" class="gear menu" type="button" aria-label="메뉴 열기" title="메뉴" aria-expanded="false"><span class="hb"><i></i><i></i><i></i></span></button>
   <a class="brand" id="brandHome" href="#" aria-label="홈으로"><img class="logo" src="icon.svg" alt="">현장ON</a>
   <small id="siteName"></small>
   <div class="sp"></div>
   <span id="netBadge" class="badge" style="background:var(--chip);color:var(--sub);font-weight:600"></span>
   <button id="gearBtn" class="gear" type="button" aria-label="설정" title="설정" hidden><i class="i i-settings"></i></button>
 </header>
+<div id="navShade" aria-hidden="true"></div>
+<nav id="drawer" aria-label="메뉴"></nav>
 <div class="layout">
   <nav id="nav"></nav>
   <main id="view"></main>
@@ -72,6 +75,7 @@
 <script src="js/features/sched-screen.js"></script>
 <script src="js/features/sched-forms.js"></script>
 <script src="js/features/sched-excel.js"></script>
+<script src="js/features/dash.js"></script>
 <script src="js/features/notify.js"></script>
 <script src="js/features/join.js"></script>
 <script src="js/features/perms.js"></script>

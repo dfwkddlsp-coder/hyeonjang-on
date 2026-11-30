@@ -15,7 +15,7 @@ const canDel=o=>!!o&&(!SERVER||(ownRec(o)&&!isAdmin()?can('del.own'):can('del.an
 /* 관리자·운영자: 취약근로자 열람, 파일(대장 엑셀·PDF) 등록 */
 const isStaff=()=>!SERVER||(!!ME&&(ME.role==='admin'||ME.role==='manager'));
 const roleBadge=r=>r==='guest'?'<span class="badge bwarn">임시 운전원</span>':r==='admin'?'<span class="badge">운영자</span>':r==='manager'?'<span class="badge">관리자</span>':r==='driver'?'<span class="badge bgray">장비운전원</span>':'<span class="badge bgray">사용자</span>';
-const SHARED_KEYS=['site','guide','colAlias','joinOpen','periodMonths','vtypes','levels','alcMode','alc','alcMsg','vulnAge','bp','schedPm','eqItems','eqCheckItems','vulnScope','homeLayout','docCats','forms','eqForms','eqExclude','perms'];
+const SHARED_KEYS=['site','guide','colAlias','joinOpen','periodMonths','vtypes','levels','alcMode','alc','alcMsg','vulnAge','dash','bp','schedPm','eqItems','eqCheckItems','vulnScope','homeLayout','docCats','forms','eqForms','eqExclude','perms'];
 async function api(path,body,signal){
   const r=await fetch('/api/'+path,{signal,method:body!==undefined?'POST':'GET',credentials:'same-origin',headers:body!==undefined?{'content-type':'application/json'}:{},body:body!==undefined?JSON.stringify(body):undefined});
   let j=null;try{j=await r.json()}catch(e){}

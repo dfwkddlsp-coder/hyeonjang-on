@@ -9,6 +9,7 @@ export const PERM_ROLES = ['manager', 'user', 'driver', 'guest'];
 const M = 'manager', U = 'user', D = 'driver', G = 'guest';
 /** [키, 묶음, 이름, 처음에 켜진 역할, 설명(선택)] */
 export const PERMS = [
+  ['dash.view', '안전현황', '일일 안전현황 보기 (J-ONE 출역·인원·장비)', [M], '출입 기록(성명·생년월일·협력사)을 봄'],
   ['strike.view', '삼진아웃', '보기', [M, U]],
   ['strike.add', '삼진아웃', '적발 등록', [M, U]],
   ['strike.edu', '삼진아웃', '2차 교육 이수 처리', [M, U]],
@@ -55,7 +56,7 @@ export const PERM_KEYS = new Set(PERMS.map((p) => p[0]));
 
 /** 공유 설정의 어느 칸을 바꾸려면 어떤 권한이 필요한가 (settings/shared 쓰기 검사) */
 export const SETTING_GROUPS = {
-  'set.site': ['site', 'periodMonths', 'vtypes', 'levels', 'alcMode', 'alc', 'alcMsg', 'vulnAge', 'bp', 'schedPm'],
+  'set.site': ['site', 'periodMonths', 'vtypes', 'levels', 'alcMode', 'alc', 'alcMsg', 'vulnAge', 'dash', 'bp', 'schedPm'],
   'set.forms': ['docCats', 'forms', 'homeLayout'],
   'set.eqform': ['eqItems', 'eqCheckItems', 'eqForms', 'eqExclude'],
   'set.excel': ['colAlias'],

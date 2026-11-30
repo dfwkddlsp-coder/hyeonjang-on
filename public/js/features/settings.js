@@ -69,6 +69,9 @@ R.settings=()=>{
   <div class="card" data-sc="site"><b>취약근로자 기준</b>
    <div class="grid g2"><div><label class="f">고령 분류 연령 (세 이상)</label><input class="inp" id="sVa" inputmode="numeric" value="${S.vulnAge}"></div><div></div>
    <div><label class="f">혈압 주의 (수축기/이완기 이상)</label><input class="inp" id="sBw" value="${S.bp.warn.join('/')}"></div><div><label class="f">혈압 위험 (수축기/이완기 이상)</label><input class="inp" id="sBs" value="${S.bp.stop.join('/')}"></div></div></div>
+  <div class="card" data-sc="site"><b>안전현황 기준</b> <span class="small muted">(일일 안전현황의 인원 구성)</span>
+   <div class="grid g2"><div><label class="f">고령근로자 (만 나이 이상)</label><input class="inp" id="sDe" inputmode="numeric" value="${dashCfg().elder}"></div><div><label class="f">취약근로자 (만 나이 이상)</label><input class="inp" id="sDv" inputmode="numeric" value="${dashCfg().vuln}"></div></div>
+   <label class="f">취약근로자로 볼 비고 단어 (쉼표로 구분 · 근로자 대장 비고에 있으면 유소견)</label><input class="inp" id="sDk" value="${h(dashCfg().kw)}"></div>
   <div class="card" data-sc="site"><b>일정표</b>
    <label class="row" style="margin-top:8px;gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="sSp" style="width:20px;height:20px;flex:none"${S.schedPm!==false?' checked':''}> <span>빠른 입력에서 오전·오후 없이 쓴 <b>1~6시는 오후</b>(13~18시)로 읽기<br><span class="small muted">끄면 "3시"를 03:00으로 읽습니다.</span></span></label></div>
   </section><section class="st" data-st="me">
@@ -98,7 +101,7 @@ R.settings=()=>{
     if(!(can('set.site')||can('set.eqform'))||R.settings.tab==='me'){if(await saveMine()){await saveSettings();toast('저장됨')}return}
     const r=parseFloat($('#sR').value),t=parseFloat($('#sT').value),dt=parseFloat($('#sDt').value),dy=parseFloat($('#sDy').value),oc=parseInt($('#sOc').value);if(!(r>0&&t>r&&dt>0&&dy>dt&&oc>=1))return toast('음주 기준값을 확인하세요');
     const bpP=v=>{const m=String(v).match(/(\d{2,3})\s*\/\s*(\d{2,3})/);return m?[+m[1],+m[2]]:null};const bw=bpP($('#sBw').value),bs=bpP($('#sBs').value),va=parseInt($('#sVa').value);
-    if(!bw||!bs||!(va>0))return toast('취약근로자 기준값을 확인하세요 (예: 140/90)');S.bp={warn:bw,stop:bs};S.vulnAge=va;S.schedPm=$('#sSp').checked;S.eqItems=$('#sEq').value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n')||DEF.eqItems;S.eqCheckItems=$('#sEqC').value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n')||DEF.eqCheckItems;
+    if(!bw||!bs||!(va>0))return toast('취약근로자 기준값을 확인하세요 (예: 140/90)');S.bp={warn:bw,stop:bs};S.vulnAge=va;{const de=parseInt($('#sDe').value),dv=parseInt($('#sDv').value);if(!(de>0&&dv>0))return toast('안전현황 기준 나이를 확인하세요');S.dash={elder:de,vuln:dv,kw:$('#sDk').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean).join(',')}}S.schedPm=$('#sSp').checked;S.eqItems=$('#sEq').value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n')||DEF.eqItems;S.eqCheckItems=$('#sEqC').value.split('\n').map(x=>x.trim()).filter(Boolean).join('\n')||DEF.eqCheckItems;
     if($('#sI').value.trim()&&!(await saveMine()))return;
     Object.assign(S,{site:$('#sS').value.trim(),periodMonths:+$('#sP').value,alc:{retest:r,stop:t,detect:dt,day:dy,outCount:oc},alcMode:$('#sAm').value,alcMsg:$('#sMsg').value,
       vtypes:$('#sV').value.split('\n').map(s=>s.trim()).filter(Boolean),

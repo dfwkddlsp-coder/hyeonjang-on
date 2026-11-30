@@ -256,6 +256,18 @@ await test('폰 알림: only manager and operator subscribe and set preferences'
   assert.equal((await syncAll(A)).j.docs.some((d) => /^push/.test(d.store)), false, 'push data never synced');
 });
 
+await test('안전현황: manager and operator only, J-ONE copy never synced, refresh and test guarded', async () => {
+  assert.equal((await U('dash')).s, 403);
+  assert.equal((await D('dash')).s, 403);
+  assert.equal((await U('dash/refresh', {})).s, 403);
+  const r = await M('dash');
+  assert.equal(r.s, 200);
+  assert.ok(Array.isArray(r.j.rows) && Array.isArray(r.j.hist) && r.j.status);
+  assert.equal((await M('dash?date=bad')).s, 400);
+  assert.equal((await M('jone/test', {})).s, 403, 'connection test is operator only');
+  assert.equal((await syncAll(A)).j.docs.some((d) => d.store === 'jone'), false, 'J-ONE data never synced');
+});
+
 await test('equipment delete: whoever added it, manager and operator; checks go with it', async () => {
   const eu = 'eqdu' + tag, ea = 'eqda' + tag, ck = 'wk-' + eu + '-2026-10-12';
   assert.equal((await U('docs', { docs: [doc('equipment', eu, { type: '지게차' }), doc('eqchecks', ck, { equipId: eu, kind: 'week' })] })).s, 200);

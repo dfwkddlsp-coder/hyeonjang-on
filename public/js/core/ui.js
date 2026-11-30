@@ -28,6 +28,8 @@ function bindSearch(sel,set,render){const i=$(sel);if(!i)return;let t;
 function closeModal(fromPop){if(MODAL_GUARD&&!$('#modal').classList.contains('hidden')&&!MODAL_GUARD()){if(fromPop===true)history.pushState({hj:'m',v:cur},'');return}MODAL_GUARD=null;if(fromPop===true){NAV.modal=false;NAV.stale=false}else if(NAV.modal){NAV.modal=false;NAV.stale=true}document.documentElement.classList.remove('no-scroll');$('#modal').classList.add('hidden');$('#mBody').innerHTML=''}
 $('#mClose').onclick=()=>closeModal();
 addEventListener('popstate',e=>{
+  if(typeof navPop!=='undefined'&&navPop){const f=navPop;navPop=null;f();return} /* 메뉴 서랍(app/nav.js)을 닫으며 되돌린 기록 */
+  if(document.body.classList.contains('nav-open')){navOpen(false,true);return}
   if(!$('#modal').classList.contains('hidden')){closeModal(true);return}
   if(NAV.stale){NAV.stale=false;history.back();return} // 이미 닫힌 창 자리 건너뛰기
   const st=e.state||{};const v=st.v&&R[st.v]?st.v:'home';go(v,undefined,true);
