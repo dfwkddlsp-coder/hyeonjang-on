@@ -513,13 +513,15 @@ body:has(.set-dim.on) .gb-fab{display:none} /* 설정 메뉴가 열려 있으면
 /* ---------- 일일 안전현황 (features/dash.js): 남색 계열 3테마(어둡게·중간·밝게), 넓은 화면은 16:9 한 화면, 좁으면 세로 ---------- */
 .i-dash{--m:url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%227%22%20height%3D%229%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%223%22%20width%3D%227%22%20height%3D%225%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2212%22%20width%3D%227%22%20height%3D%229%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2216%22%20width%3D%227%22%20height%3D%225%22%20rx%3D%221%22%2F%3E%3C%2Fsvg%3E")}
 #view:has(>.ds-wrap){max-width:none}
-.ds-wrap{container-type:inline-size;width:min(100%,calc((100dvh - 96px)*16/9));min-width:min(100%,960px);margin:0 auto}
-.ds{--u:1cqw;
+.ds-wrap{container-type:inline-size;width:100%;margin:0 auto}
+body.is-home main:has(>.ds-wrap){max-width:none}
+body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:auto;margin-right:auto}
+.ds{--u:min(1cqw,calc((100dvh - 96px)/52));
  --ds-page:radial-gradient(120% 90% at 8% 0%,#16386a 0%,#0c1f40 52%,#081631 100%);--ds-cd:linear-gradient(180deg,#132e57,#0f2548);--ds-edge:rgba(126,170,230,.15);
  --ds-tx:#e9f1fd;--ds-sub:#8ea6c8;--ds-ac:#3ccadf;--ds-ac2:#2a8cd0;--ds-s1:#4f6fa6;--ds-s2:#8aa6d0;--ds-s3:#24508f;--ds-s4:#9adbe6;--ds-s5:#1b78b8;
  --ds-bar:#3a4f77;--ds-track:rgba(140,170,215,.17);--ds-gl:rgba(140,170,215,.13);--ds-chip:rgba(255,255,255,.045);--ds-no:#ff6f6f;
  --ds-hero:linear-gradient(160deg,#21528f 0%,#163c73 48%,#0f2a57 100%);--ds-shadow:0 10px 26px rgba(2,8,24,.42),inset 0 1px 0 rgba(255,255,255,.05);
- aspect-ratio:16/9;background:var(--ds-page);color:var(--ds-tx);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.2) calc(var(--u)*1.4);box-sizing:border-box;
+ height:calc(100dvh - 96px);min-height:520px;background:var(--ds-page);color:var(--ds-tx);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.2) calc(var(--u)*1.4);box-sizing:border-box;
  display:flex;flex-direction:column;gap:calc(var(--u)*.9);font-size:var(--u);line-height:1.35;font-variant-numeric:tabular-nums}
 .ds.mid{--ds-page:linear-gradient(180deg,#97a4c2,#8593b4);--ds-cd:#eef2f9;--ds-edge:rgba(255,255,255,.55);--ds-tx:#1c2946;--ds-sub:#68778f;
  --ds-ac:#20b6cd;--ds-ac2:#1b84c6;--ds-s1:#3b4a6b;--ds-s2:#93a6c8;--ds-s3:#1f5aa0;--ds-s4:#7fd3e2;--ds-s5:#2d6fb0;--ds-bar:#37455f;--ds-track:#d5dcea;--ds-gl:rgba(40,60,100,.09);--ds-chip:#e2e8f3;
@@ -527,7 +529,7 @@ body:has(.set-dim.on) .gb-fab{display:none} /* 설정 메뉴가 열려 있으면
 .ds.lt{--ds-page:linear-gradient(180deg,#eceff8,#e3e7f3);--ds-cd:#f9fafe;--ds-edge:rgba(255,255,255,.95);--ds-tx:#1c2946;--ds-sub:#6f7b93;
  --ds-ac:#20b6cd;--ds-ac2:#1b84c6;--ds-s1:#3b4a6b;--ds-s2:#93a6c8;--ds-s3:#1f5aa0;--ds-s4:#7fd3e2;--ds-s5:#2d6fb0;--ds-bar:#38465f;--ds-track:#dfe4ef;--ds-gl:rgba(40,60,100,.08);--ds-chip:#eef1f8;
  --ds-shadow:0 10px 24px rgba(70,90,150,.13)}
-.ds:fullscreen{border-radius:0;width:100vw;height:100vh;aspect-ratio:auto;--u:min(1vw,1.78vh)}
+.ds:fullscreen{border-radius:0;width:100vw;height:100vh;min-height:0;--u:min(1vw,1.92vh)}
 /* 위 줄: 제목 · 날짜/상태 · 아이콘 */
 .ds-top{display:flex;align-items:center;gap:calc(var(--u)*1.2)}
 .ds-ttl{display:flex;flex-direction:column}.ds-ttl b{font-size:calc(var(--u)*1.45);font-weight:800;letter-spacing:-.02em}.ds-ttl span{font-size:calc(var(--u)*.78);color:var(--ds-sub)}
@@ -610,7 +612,7 @@ body:has(.set-dim.on) .gb-fab{display:none} /* 설정 메뉴가 열려 있으면
 .ds-miss{display:flex;flex-wrap:wrap;gap:5px}.ds-miss span{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--ds-cd);border:1px solid var(--ds-no);white-space:nowrap}.ds-miss span.more{border-color:var(--ds-edge);color:var(--ds-sub)}
 /* 좁은 화면(태블릿 세로·폰): 한 줄씩 쌓고 글자는 고정 크기 */
 @container (max-width:959px){
- .ds{--u:11px;aspect-ratio:auto;padding:12px;border-radius:16px}
+ .ds{--u:11px;height:auto;min-height:0;padding:12px;border-radius:16px}
  .ds-top{flex-wrap:wrap}.ds-seg{order:3;width:100%;margin:0}.ds-seg span{max-width:none}.ds-r{margin-left:auto}
  .ds-g{display:flex;flex-direction:column}
  .ds-c{overflow:visible}.ds-trend{height:90px;flex:none}.ds-bars{height:130px;flex:none}.ds-radar{height:220px;flex:none}

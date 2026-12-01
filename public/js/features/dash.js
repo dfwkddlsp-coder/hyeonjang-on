@@ -119,7 +119,7 @@ function dashBoard(home){
   const miss=eq.list.filter(x=>x.st==='no'||x.st==='bad'),target=eq.n-eq.rest;
   const ARR=['~6:00','6:00','6:30','7:00','7:30','8:00','8:30','9:00~'];
   /* 장비: 종류별 두 막대 (점검 대상 = 슬레이트, 점검 완료 = 청록) */
-  const eqChart=(()=>{const n=Math.max(1,tyTop.length),W=420,H=120,mx=Math.max(1,...tyTop.map(([,v])=>v.n-v.rest)),bw=Math.min(14,W/n*.22);
+  const eqChart=(()=>{const n=Math.max(1,tyTop.length),W=420,H=120,mx=Math.max(1,...tyTop.map(([,v])=>v.n-v.rest)),bw=Math.min(26,W/n*.16);
     const grid=[0,1,2,3].map(i=>`<line x1="0" x2="${W}" y1="${10+i*30}" y2="${10+i*30}" class="ds-gl"/>`).join('');
     const bars=tyTop.map(([,v],i)=>{const cx=(i+.5)*W/n,tg=v.n-v.rest,h1=tg?Math.max(3,tg/mx*90):0,h2=v.ok?Math.max(3,v.ok/mx*90):0;
       return `<rect x="${(cx-bw-1.5).toFixed(1)}" y="${(100-h1).toFixed(1)}" width="${bw.toFixed(1)}" height="${h1.toFixed(1)}" rx="${(bw/3.2).toFixed(1)}" fill="var(--ds-bar)"/>
@@ -142,7 +142,7 @@ function dashBoard(home){
     <section class="ds-c ds-mix"><div class="ds-h"><b>인원 구성</b><em>${dsN(s.ours)}명 중</em></div>
      ${dsProg(`고령 (만 ${c.elder}세 이상)`,s.elder,s.ours,true)}${dsProg(`취약 (만 ${c.vuln}세 이상, 유소견)`,s.vuln,s.ours)}${dsProg('유소견 (대장 비고)',s.find,s.ours)}${dsProg('외국인',s.foreign,s.ours)}</section>
     <section class="ds-c ds-age"><div class="ds-h"><b>연령대</b></div><div class="ds-ag">${dsDonut(ag,dsN(s.total),'명')}${dsLegend(ag)}</div></section>
-    <section class="ds-c ds-coop"><div class="ds-h"><b>협력사별 출역</b><em>${s.cos}곳</em></div>${coE.length>=3?dsRadar(coE.slice(0,6)):`<div class="ds-lg">${coE.map(([n,v])=>`<div class="ds-lr"><i style="background:var(--ds-ac)"></i><span>${h(n)}</span><em></em><b>${v}</b></div>`).join('')||'<p class="ds-empty">자료 없음</p>'}</div>`}</section>
+    <section class="ds-c ds-coop"><div class="ds-h"><b>협력사별 출역</b><em>${s.cos}곳</em></div>${coE.length>=5?dsRadar(coE.slice(0,6)):(coE.map(([n,v])=>dsProg(n,v,s.total)).join('')||'<p class="ds-empty">자료 없음</p>')}</section>
     <section class="ds-c ds-eq"><div class="ds-h"><b>장비 현황</b><span class="ds-key"><i class="k1"></i>점검 대상 <i class="k2"></i>오늘 점검</span><em>${eq.ok} / ${target}대 점검</em></div>
      <div class="ds-eqg"><div class="ds-eqc">${tyTop.length?eqChart:'<p class="ds-empty">반입 중인 장비가 없습니다</p>'}</div>
       <div class="ds-eql"><div class="ds-eqs"><div><b class="${eq.no?'no':''}">${eq.no}</b><span>미점검</span></div><div><b>${eq.rest}</b><span>휴무</span></div><div><b>${eq.nophoto}</b><span>주간 사진 미제출</span></div></div>

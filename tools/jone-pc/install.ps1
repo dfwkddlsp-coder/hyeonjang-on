@@ -29,8 +29,10 @@ ConvertTo-SecureString $cfg -AsPlainText -Force | ConvertFrom-SecureString | Set
 $pw = $null; $cfg = $null
 Remove-Item -Path (Join-Path $Dir 'state.txt') -ErrorAction SilentlyContinue
 
-$vbs = Join-Path $Dir 'run.vbs'
-$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`""
+# run.vbs는 보안 프로그램(에스원 앱 격리)에 막혀 0xc0000142 오류가 나서, jone-sync.ps1을 바로 실행 (Windows 11은 창 없이)
+$ps1 = Join-Path $Dir 'jone-sync.ps1'
+if ([Environment]::OSVersion.Version.Build -ge 22000) { $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`"" }
+else { $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`"" }
 $rep = New-ScheduledTaskTrigger -Once -At 06:00 -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Hours 12 -Minutes 31)
 $t1 = New-ScheduledTaskTrigger -Daily -At 06:00; $t1.Repetition = $rep.Repetition
 $t2 = New-ScheduledTaskTrigger -Daily -At 08:20
