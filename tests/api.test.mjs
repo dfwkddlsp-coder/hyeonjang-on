@@ -261,7 +261,7 @@ await test('안전현황: manager and operator only; 사무실 PC 전송 키로�
   assert.equal((await D('dash')).s, 403);
   const r = await M('dash');
   assert.equal(r.s, 200);
-  assert.ok(Array.isArray(r.j.rows) && Array.isArray(r.j.hist) && r.j.status);
+  assert.ok(Array.isArray(r.j.rows) && r.j.status);
   assert.equal((await M('dash?date=bad')).s, 400);
   assert.equal((await M('jone/key', {})).s, 403, 'only the operator makes the key');
   const k = (await A('jone/key', {})).j.key;

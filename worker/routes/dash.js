@@ -8,18 +8,15 @@ import { cleanRows, joneGet, jonePrune, jonePut, kstDate } from '../lib/jone.js'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// GET /api/dash?date=YYYY-MM-DD → { date, at, rows, hist:[{d,n}] (그 날까지 7일), status }
+// GET /api/dash?date=YYYY-MM-DD → { date, at, rows, status }
 async function get({ req, env, url }) {
   await requirePerm(req, env, 'dash.view', '안전현황을 볼 권한이 없습니다');
   const date = url.searchParams.get('date') || kstDate();
   if (!DATE.test(date)) fail(400, '날짜 형식');
-  const day = await joneGet(env, date) || { at: 0, rows: [] };
-  const from = kstDate(Date.parse(date + 'T00:00:00+09:00'), -6);
-  const hist = (await env.DB.prepare("SELECT id, json_array_length(data,'$.rows') n FROM docs WHERE store='jone' AND id>=? AND id<=? ORDER BY id")
-    .bind(from, date).all()).results.map((r) => ({ d: r.id, n: r.n || 0 }));
-  const st = await joneGet(env, 'status') || {}, key = await joneGet(env, 'key');
-  return json({ date, at: day.at, rows: day.rows, hist,
-    status: { ok: !!st.ok, at: st.at || 0, tried: st.tried || 0, err: st.err || '', pc: !!key } });
+  const [day, st, key] = await Promise.all([joneGet(env, date), joneGet(env, 'status'), joneGet(env, 'key')]);
+  const d = day || { at: 0, rows: [] }, s = st || {};
+  return json({ date, at: d.at, rows: d.rows,
+    status: { ok: !!s.ok, at: s.at || 0, tried: s.tried || 0, err: s.err || '', pc: !!key } });
 }
 
 // POST /api/jone/push  (Authorization: Bearer <전송 키>, 로그인 없음)
