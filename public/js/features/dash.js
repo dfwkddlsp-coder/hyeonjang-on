@@ -77,16 +77,15 @@ function dashBoard(home){
     ${dsCard('ds-a','오늘 출역',`<p class="ds-big">${dsN(s.total)}<small>명</small></p>
      <div class="ds-pg ds-pg-hero"><div class="ds-pgt"><span>대장 일치 ${dsN(s.ours)}명</span><em></em><b>${dsPct(s.ours,s.total)}%</b></div><div class="ds-trk"><i style="width:${dsPct(s.ours,s.total)}%"></i></div></div>
      <div class="ds-pair"><div><span>외부인원</span><b>${dsN(s.ext)}<small>명</small></b></div><div><span>평균 출근</span><b>${s.avgIn}</b></div></div>`)}
-    ${dsCard('ds-b','출근 시간대',dsCols(s.arr,DASH_CALC.ARR),`첫 출근 ${s.firstIn}`)}
-    ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
+    ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
      <div class="ds-trk ds-trk-hero"><i style="width:${dsPct(eq.ok,target)}%"></i></div>
-     <div class="ds-rows">${dsRow('미점검',`${eq.no}대`,{view:'eqcheck',cls:eq.no?'al':''})}${dsRow('휴무',`${eq.rest}대`)}${dsRow('주간 사진 미제출',`${eq.nophoto}대`,{view:'eqcheck'})}</div>
-     <div class="ds-ty">${tyE.slice(0,5).map(([k,v])=>dsRatio(k,v.ok,v.n-v.rest,'대',v.no)).join('')}${tyE.length>5?`<p class="ds-note">외 ${tyE.length-5}종</p>`:''}</div>`)}
+     <div class="ds-rows">${dsRow('미점검',`${eq.no}대`,{view:'eqcheck',cls:eq.no?'al':''})}${dsRow('휴무',`${eq.rest}대`)}${dsRow('주간 사진 미제출',`${eq.nophoto}대`,{view:'eqcheck'})}</div></div>
+     <div class="ds-ty">${tyE.slice(0,5).map(([k,v])=>dsRatio(k,v.ok,v.n-v.rest,'대',v.no)).join('')}${tyE.length>5?`<p class="ds-note">외 ${tyE.length-5}종</p>`:''}</div></div>`)}
+    ${dsCard('ds-s','안전·일정',dashSafety(t))}
     ${dsCard('ds-d',dsLink('workers','인원 구성'),dsProg(`고령 (만 ${c.elder}세 이상)`,s.elder,s.ours)+dsProg(`취약 (만 ${c.vuln}세 이상·유소견)`,s.vuln,s.ours,{view:'vuln'})+dsProg('유소견 (대장 비고)',s.find,s.ours)+dsProg('외국인',s.foreign,s.ours),`대장 일치 ${dsN(s.ours)}명 중`)}
     ${dsCard('ds-f','연령대',dsDonutCard(dashAgeParts(s.band),dsN(s.total)))}
     ${dsCard('ds-n','외국인 국적',s.foreign?dsDonutCard(dashNatParts(s.nat),dsN(s.foreign)):'<p class="ds-empty">오늘 외국인 출역 없음</p>')}
     ${dsCard('ds-o','협력사별 출역',`<div class="ds-two">${coE.slice(0,6).map(([n,v])=>dsProg(n,v,s.total)).join('')||'<p class="ds-empty">자료 없음</p>'}</div>`,`${s.cos}곳`)}
-    ${dsCard('ds-s','안전·일정',dashSafety(t))}
    </div></div>${home?'<button type="button" class="ds-more" id="dsMore">안전현황 전체 보기</button>':''}</div>`}
 
 /* 다시 그리기: 보고 있는 화면만 (홈에서 창이 떠 있으면 건드리지 않음) */

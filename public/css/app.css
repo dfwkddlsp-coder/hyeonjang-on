@@ -543,7 +543,11 @@ body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:aut
 .ds button:focus-visible,.ds a:focus-visible{outline:2px solid var(--k);outline-offset:2px}
 /* 판: 4열 × 3줄 */
 .ds-g{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr 1fr .72fr;gap:var(--s2)}
-.ds-b{grid-column:2/4}.ds-e{grid-column:4;grid-row:1/3}.ds-o{grid-column:1/3}.ds-s{grid-column:3/5}
+/* 1줄: 출역 | 장비 점검(2칸) | 안전·일정(세로 2줄) · 3줄 오른쪽 2칸은 다음 카드 자리(비움) */
+.ds-e{grid-column:2/4}.ds-s{grid-column:4;grid-row:1/3}.ds-o{grid-column:1/3}
+.ds-eq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:calc(var(--u)*2)}
+.ds-eq .ds-ty{margin-top:0}
+.ds-s .ds-two{grid-template-columns:1fr}.ds-s .ds-two.ds-rows .ds-row:nth-last-child(2){border-bottom:1px solid var(--ln)}
 .ds-c{background:var(--dcd);border-radius:var(--rad);padding:var(--pad);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .ds-c h3{display:flex;align-items:baseline;gap:var(--s1);font-size:calc(var(--u)*1.25);font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-bottom:var(--s2)}
 .ds-c h3>span{margin-left:auto;font-size:calc(var(--u)*.75);font-weight:400;color:var(--sb);letter-spacing:0}
@@ -603,6 +607,7 @@ body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:aut
  .ds-g{display:flex;flex-direction:column}.ds-cols{height:160px;flex:none}.ds-do{height:120px}
  /* 좁은 화면에선 카드 높이가 내용만큼이라 margin-top:auto가 0이 됨 → 같은 규칙 간격(24)을 직접 줌 */
  .ds-pair{margin-top:var(--s3)}.ds-dl{flex:none;flex-direction:column;align-items:stretch}.ds-dl .ds-do{align-self:center}.ds-c h3{margin-bottom:var(--s2)}.ds-two{grid-template-columns:1fr}.ds-two.ds-rows .ds-row:nth-last-child(2){border-bottom:1px solid var(--ln)}
+ .ds-eq{grid-template-columns:1fr}.ds-eq .ds-ty{margin-top:var(--s3)}
  .ds-home .ds-g,.ds-home #dsFs,.ds-home .ds-meta{display:none}
  .ds-home .ds-mini{display:flex}
  .ds-home .ds-more{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:0;background:var(--k, #0A7CFF);color:#fff;font:inherit;font-weight:600;font-size:14px}
