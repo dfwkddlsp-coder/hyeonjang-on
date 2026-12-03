@@ -25,7 +25,27 @@ function dashEquip(){
   const ty={};list.forEach(x=>{const k=String(x.e.type||'').trim()||'기타';const o=ty[k]||(ty[k]={n:0,ok:0,rest:0,no:0});
     o.n++;if(x.st==='rest')o.rest++;else if(x.st==='no')o.no++;else o.ok++});
   const cnt=f=>list.filter(f).length;
-  return {ty,n:list.length,ok:cnt(x=>x.st!=='no'&&x.st!=='rest'),no:cnt(x=>x.st==='no'),rest:cnt(x=>x.st==='rest'),nophoto:cnt(x=>!x.photo)}}
+  /* 관리감독자·운전원 따로: 휴무 뺀 대상 중 그 사람이 오늘 점검한 대수 */
+  const by=tr=>cnt(x=>x.st!=='rest'&&!!eqDayMark(x.e.id,t,tr));
+  /* 미제출 사람 수 (이번 주 월요일~오늘 기준, 누르면 명단) */
+  const miss=tr=>{const p=dashMissPeople(tr);return {photo:p.filter(x=>x.items.some(i=>i.photo)).length,day:p.filter(x=>x.items.some(i=>i.days.length)).length}};
+  return {ty,n:list.length,ok:cnt(x=>x.st!=='no'&&x.st!=='rest'),no:cnt(x=>x.st==='no'),rest:cnt(x=>x.st==='rest'),nophoto:cnt(x=>!x.photo),mgr:by('mgr'),drv:by('drv'),mgrMiss:miss('mgr'),drvMiss:miss('drv')}}
+
+/* 미제출자 명단: 담당자(관리감독자/운전원 이름)마다 장비별로 주간 사진 미제출, 일일 점검표 빠진 요일 (휴무일 뺌).
+   이름이 비어 있으면 장비 하나를 한 명으로. 이번 주 전부 휴무인 장비는 뺌 */
+function dashMissPeople(tr){
+  const t=today(),mon=weekMon(t),days=weekDays(mon).filter(d=>d<=t),by={};
+  eqTargets().forEach(e=>{const mk=days.map(d=>eqDayMark(e.id,d,tr));if(days.length&&mk.every(m=>m==='R'))return;
+    const miss=days.filter((d,i)=>!mk[i]),photo=!eqWeekPhoto(e.id,mon,tr);if(!photo&&!miss.length)return;
+    const name=String((tr==='mgr'?e.manager:e.operator)||'').trim(),k=name||'#'+e.id;
+    (by[k]||(by[k]={name,items:[]})).items.push({e,photo,days:miss.map(d=>WD6[weekDays(mon).indexOf(d)]),today:miss.includes(t)})});
+  return Object.values(by).sort((a,b)=>(a.name||'힣').localeCompare(b.name||'힣','ko'))}
+function dashMissOpen(tr){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  const p=dashMissPeople(tr),eqName=e=>h([e.type,e.no?`${e.no}호`:'',e.plate].filter(Boolean).join(' '));
+  openModal(`${tr==='mgr'?'관리감독자':'운전원'} 점검 미제출 (이번 주)`,p.length?`<div class="dsm">${p.map(x=>`<div class="dsm-p"><b>${x.name?h(x.name):'담당자 없음'}</b>
+    ${x.items.map(i=>`<div class="dsm-i"><span>${eqName(i.e)}</span><p>${[i.photo?'주간 사진 미제출':'',i.days.length?`일일 점검표 (${i.days.join(', ')} 미제출)`:''].filter(Boolean).join(', ')}</p></div>`).join('')}</div>`).join('')}</div>`
+    :'<p class="muted">이번 주 미제출 없음</p>')}
 
 /* 머리줄 상태 글: 불러오는 중 / 꺼짐 / 오류 / 몇 시 기준 */
 function dashState(d,att){
@@ -54,11 +74,27 @@ function dashSafety(t){
   const at=A.filter(a=>a.date===t&&!a.void&&!a.retestOf),bad=at.filter(a=>isAlcBad(alcFinal(a))).length;
   const vt=V.filter(v=>v.date===t&&!v.void).length;
   const sch=can('sched.view')&&typeof scDay==='function'?scDay(t):[],plan=sch.filter(x=>!scIsDuty(x)),duty=sch.length?scDutyName(t):'';
-  return `<div class="ds-two ds-rows">
-     ${dsRow('음주측정',at.length?(bad?`적발 ${bad}명`:`${at.length}명 이상 없음`):'측정 없음',{view:'alcohol',cls:bad?'al':''})}
+  const rows=`${dsRow('음주측정',at.length?(bad?`적발 ${bad}명`:`${at.length}명 이상 없음`):'측정 없음',{view:'alcohol',cls:bad?'al':''})}
      ${dsRow('삼진아웃 (오늘)',vt?`${vt}건`:'없음',{view:'strike',cls:vt?'al':''})}
-     ${dsRow('오늘 일정',plan.length?h(plan[0].title)+(plan.length>1?` 외 ${plan.length-1}건`:''):'없음',{view:'schedule'})}
-     ${dsRow('오늘 당직',duty?h(duty):'—',{view:'schedule'})}</div>`}
+     ${dsRow('오늘 당직',duty?h(duty):'—',{view:'schedule'})}`;
+  if(!can('sched.view')||typeof scDated!=='function')return `<div class="ds-rows">${rows}</div>`;
+  return `<div class="ds-rows">${rows}</div>
+     <div class="ds-sch"><div class="ds-schh">${dsLink('schedule','일정표')}<span>${Number(t.slice(5,7))}월</span></div>${dashMonth(t)}</div>`}
+
+/* 이번 달 일정표: 주차(월요일 시작)마다 그 주를 닫는 일요일 글은 그 주 중점 테마(맨 위), 나머지 날은 번호 목록. 당직은 뺌 */
+function dashMonth(t){
+  const ym=t.slice(0,7),y=+ym.slice(0,4),m=+ym.slice(5,7),lead=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate();
+  /* 마지막 주가 다음 달 일요일에 끝나면 그 일요일 테마도 가져옴 */
+  const tail=(7-(lead+last)%7)%7,s1=new Date(y,m-1,last+tail),sunN=`${s1.getFullYear()}-${String(s1.getMonth()+1).padStart(2,'0')}-${String(s1.getDate()).padStart(2,'0')}`;
+  const items=scDated().filter(x=>(x.date.slice(0,7)===ym||(tail&&x.date===sunN))&&!scIsDuty(x)).sort(scSort);
+  const wk={};items.forEach(x=>{const d=x.date.slice(0,7)===ym?+x.date.slice(8,10):last+tail,w=Math.floor((lead+d-1)/7)+1,sun=new Date(x.date+'T00:00').getDay()===0;
+    const o=wk[w]||(wk[w]={theme:[],days:{}});if(sun)o.theme.push(x.title);else(o.days[d]||(o.days[d]=[])).push(x.title)});
+  const td=+t.slice(8,10),tw=Math.floor((lead+td-1)/7)+1;
+  const ws=Object.keys(wk).map(Number).sort((a,b)=>a-b);
+  if(!ws.length)return '<p class="ds-empty">이번 달 일정 없음</p>';
+  return `<div class="ds-schl" id="dsSch">${ws.map(w=>{const o=wk[w];
+    return `<div class="ds-wk${w<tw?' past':''}"${w===tw?' data-cur':''}><p class="ds-wkt"><b>${w}주차</b>${o.theme.length?` ${h(o.theme.join(' · '))}`:''}</p>
+      ${Object.keys(o.days).map(Number).sort((a,b)=>a-b).map(d=>`<div class="ds-dy${d===td?' on':d<td?' past':''}"><span>${d}일</span><ol>${o.days[d].map(s=>`<li>${h(s)}</li>`).join('')}</ol></div>`).join('')}</div>`}).join('')}</div>`}
 
 /* 안전현황 판 (home=true: 홈 화면 맨 위 · 폰에서는 요약만) */
 function dashBoard(home){
@@ -77,15 +113,18 @@ function dashBoard(home){
     ${dsCard('ds-a','오늘 출역',`<p class="ds-big">${dsN(s.total)}<small>명</small></p>
      <div class="ds-pg ds-pg-hero"><div class="ds-pgt"><span>대장 일치 ${dsN(s.ours)}명</span><em></em><b>${dsPct(s.ours,s.total)}%</b></div><div class="ds-trk"><i style="width:${dsPct(s.ours,s.total)}%"></i></div></div>
      <div class="ds-pair"><div><span>외부인원</span><b>${dsN(s.ext)}<small>명</small></b></div><div><span>평균 출근</span><b>${s.avgIn}</b></div></div>`)}
-    ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
+    ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div class="ds-eql"><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
      <div class="ds-trk ds-trk-hero"><i style="width:${dsPct(eq.ok,target)}%"></i></div>
-     <div class="ds-rows">${dsRow('미점검',`${eq.no}대`,{view:'eqcheck',cls:eq.no?'al':''})}${dsRow('휴무',`${eq.rest}대`)}${dsRow('주간 사진 미제출',`${eq.nophoto}대`,{view:'eqcheck'})}</div></div>
-     <div class="ds-ty">${tyE.slice(0,5).map(([k,v])=>dsRatio(k,v.ok,v.n-v.rest,'대',v.no)).join('')}${tyE.length>5?`<p class="ds-note">외 ${tyE.length-5}종</p>`:''}</div></div>`)}
+     <div class="ds-rows">${dsRow('미점검',`${eq.no}대`,{view:'eqcheck',cls:eq.no?'al':''})}${dsRow('휴무',`${eq.rest}대`)}${dsRow('주간 사진 미제출',`${eq.nophoto}대`,{view:'eqcheck'})}</div>
+     ${dsDone('관리감독자 점검',eq.mgr,target,eq.mgrMiss,'mgr')}</div>
+     <div class="ds-eqr"><div class="ds-ty">${tyE.slice(0,4).map(([k,v])=>dsRatio(k,v.ok,v.n-v.rest,'대',v.no)).join('')}${tyE.length>4?`<p class="ds-note">외 ${tyE.length-4}종</p>`:''}</div>
+     ${dsDone('운전원 점검',eq.drv,target,eq.drvMiss,'drv')}</div></div>`)}
     ${dsCard('ds-s','안전·일정',dashSafety(t))}
     ${dsCard('ds-d',dsLink('workers','인원 구성'),dsProg(`고령 (만 ${c.elder}세 이상)`,s.elder,s.ours)+dsProg(`취약 (만 ${c.vuln}세 이상·유소견)`,s.vuln,s.ours,{view:'vuln'})+dsProg('유소견 (대장 비고)',s.find,s.ours)+dsProg('외국인',s.foreign,s.ours),`대장 일치 ${dsN(s.ours)}명 중`)}
     ${dsCard('ds-f','연령대',dsDonutCard(dashAgeParts(s.band),dsN(s.total)))}
     ${dsCard('ds-n','외국인 국적',s.foreign?dsDonutCard(dashNatParts(s.nat),dsN(s.foreign)):'<p class="ds-empty">오늘 외국인 출역 없음</p>')}
     ${dsCard('ds-o','협력사별 출역',`<div class="ds-two">${coE.slice(0,6).map(([n,v])=>dsProg(n,v,s.total)).join('')||'<p class="ds-empty">자료 없음</p>'}</div>`,`${s.cos}곳`)}
+    ${dsCard('ds-p','작업허가서','<p class="ds-empty">준비 중</p>')}
    </div></div>${home?'<button type="button" class="ds-more" id="dsMore">안전현황 전체 보기</button>':''}</div>`}
 
 /* 다시 그리기: 보고 있는 화면만 (홈에서 창이 떠 있으면 건드리지 않음) */
@@ -101,6 +140,9 @@ function dashBind(){
   $('#dsFs').onclick=()=>{const el=$('#ds');if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(()=>{})};
   $('#dsRe').onclick=()=>{toast('새로 불러옵니다');dashLoad()};
   if($('#dsMore'))$('#dsMore').onclick=()=>go('dash');
+  $$('.ds-wrap [data-miss]',v).forEach(b=>b.onclick=()=>dashMissOpen(b.dataset.miss));
+  /* 일정표는 이번 주가 맨 위에 보이게 (지난 주는 위로 올려 둠) */
+  const sl=$('#dsSch'),cw=sl&&sl.querySelector('[data-cur]');if(cw)sl.scrollTop=cw.offsetTop-sl.offsetTop;
   if(!DASH.data&&!DASH.err)dashLoad();
   /* 5분마다 새로 받기: 다른 화면으로 가면 멈춤, 숨긴 탭에서는 건너뜀 */
   clearInterval(DASH.timer);

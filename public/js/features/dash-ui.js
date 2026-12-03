@@ -14,6 +14,9 @@ const dsBar=(head,pct,warn)=>`<div class="ds-pg">${head}<div class="ds-trk"><i s
 const dsProg=(label,v,t,{view,warn}={})=>dsBar(`<div class="ds-pgt">${dsLabel(label,view)}<em>${dsN(v)}명</em><b>${dsPct(v,t)}%</b></div>`,dsPct(v,t),warn);
 /* 장비 종류 한 줄: 점검 수 / 대상 대수 (미점검 있으면 숫자만 경고색) */
 const dsRatio=(label,ok,n,unit,warn)=>dsBar(`<div class="ds-pgt"><span>${h(label)}</span><em></em><b${warn?' class="al"':''}>${ok}<small> / ${n}${unit}</small></b></div>`,dsPct(ok,n));
+/* 점검 완료 한 줄: 이름 · 완료 / 전체 · % + 막대, 아래에 미제출 사람 수 (있으면 숫자만 경고색) */
+const dsMiss=(l,v)=>`<span>${l} <b${v?' class="al"':''}>${v}명</b></span>`;
+const dsDone=(label,ok,n,miss,tr)=>`<div class="ds-dn">${dsBar(`<div class="ds-pgt ds-done"><span>${h(label)}</span><em>${ok}<small> / ${n}대</small></em><b>${dsPct(ok,n)}%</b></div>`,dsPct(ok,n))}${miss?`<button type="button" class="ds-dm" data-miss="${tr}" aria-label="${h(label)} 미제출자 보기">${dsMiss('사진 미제출',miss.photo)}${dsMiss('일일점검 미제출',miss.day)}<i aria-hidden="true">›</i></button>`:''}</div>`;
 /* 세로 막대: 칸마다 막대와 이름이 한 열(같은 폭)이라 정렬이 어긋나지 않음. 가장 큰 칸만 키컬러·숫자 */
 function dsCols(vals,labels){const mx=Math.max(1,...vals),top=vals.indexOf(Math.max(...vals));
   return `<div class="ds-cols" style="--n:${vals.length}">${vals.map((v,i)=>{const on=v&&i===top;
