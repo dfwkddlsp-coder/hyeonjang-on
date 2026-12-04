@@ -4,6 +4,8 @@
 //   id = 날짜 'YYYY-MM-DD' → { at, rows:[{n 성명, b 생년월일, co 협력사, t 출근, o 퇴근}] }   (연락처 없음, KEEP_DAYS 지나면 지움)
 //   id = 'status' → { at 마지막 성공, ok, err, n, date, tried 마지막 실패 }
 //   id = 'key'    → { h: 전송 키 sha256, at 발급 시각, last 마지막 사용 }   (운영자가 설정 → 데이터·백업에서 발급·끄기)
+//   id = 'permits'→ { at, list:[{st 'req'|'ok', sn 상태 이름, from, to 'YYYY-MM-DD HH:MM', co 업체, target 작업허가대상, place 작업장소, work 작업내용}] }
+//                   안전작업허가 요청·승인 중 어제~내일에 걸친 건 (사람 이름·연락처 없음, 받을 때마다 통째로 바꿈)
 import { stampBase } from './storage.js';
 
 const STORE = 'jone';
@@ -29,3 +31,9 @@ const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 export const cleanRows = (rows) => (Array.isArray(rows) ? rows : []).slice(0, 5000)
   .map((x) => ({ n: clip(x && x.n, 40), b: clip(x && x.b, 20), co: clip(x && x.co, 80), t: clip(x && x.t, 20), o: clip(x && x.o, 20) }))
   .filter((x) => x.n);
+/** 받은 작업허가 정리: 칸 8개만, 길이 제한, 시작일이 없거나 모양이 틀린 건 버림 */
+const DT = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/;
+export const cleanPermits = (list) => (Array.isArray(list) ? list : []).slice(0, 300)
+  .map((x) => ({ st: x && x.st === 'ok' ? 'ok' : 'req', sn: clip(x && x.sn, 20), from: clip(x && x.from, 16), to: clip(x && x.to, 16),
+    co: clip(x && x.co, 80), target: clip(x && x.target, 80), place: clip(x && x.place, 120), work: clip(x && x.work, 200) }))
+  .filter((x) => DT.test(x.from) && (!x.to || DT.test(x.to)));

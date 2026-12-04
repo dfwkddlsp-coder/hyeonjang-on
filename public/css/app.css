@@ -520,7 +520,7 @@ body:has(.set-dim.on) .gb-fab{display:none} /* 설정 메뉴가 열려 있으면
 .ds-wrap{container-type:inline-size;width:100%;margin:0 auto}
 body.is-home main:has(>.ds-wrap){max-width:none}
 body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:auto;margin-right:auto}
-.ds{--u:min(.84cqw,calc((100dvh - 96px)/56));
+.ds{--u:min(.84cqw,calc((100dvh - 96px)/62));
  --s0:calc(var(--u)*.25);--s1:calc(var(--u)*.5);--s2:var(--u);--s3:calc(var(--u)*1.5);--pad:calc(var(--u)*1.25);--rad:var(--u);--bh:calc(var(--u)*.5);--br:calc(var(--u)*.25);
  --k62:color-mix(in srgb,var(--k) 62%,var(--dcd));--k36:color-mix(in srgb,var(--k) 36%,var(--dcd));--k18:color-mix(in srgb,var(--k) 18%,var(--dcd));
  height:calc(100dvh - 96px);min-height:520px;box-sizing:border-box;padding:var(--s3);border-radius:var(--rad);
@@ -528,7 +528,7 @@ body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:aut
  font-variant-numeric:tabular-nums;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .ds.dk{--dbg:#101012;--dcd:#1C1C20;--tx:#F2F2F4;--sb:#8F8F99;--trk:#2C2C32;--bar:#3A3A42;--ln:#2A2A30;--k:#2E90FF;--al:#FF5148}
 .ds.lt{--dbg:#F2F4F6;--dcd:#FFFFFF;--tx:#191F28;--sb:#8B95A1;--trk:#E9ECEF;--bar:#D3D8DD;--ln:#E5E8EB;--k:#0A7CFF;--al:#FF3B30}
-.ds:fullscreen{border-radius:0;width:100vw;height:100vh;min-height:0;--u:min(.84vw,1.78vh)}
+.ds:fullscreen{border-radius:0;width:100vw;height:100vh;min-height:0;--u:min(.84vw,1.61vh)}
 .ds h2,.ds h3,.ds p{margin:0}
 /* 위 줄 */
 .ds-top{display:flex;align-items:center;gap:var(--s3)}
@@ -542,20 +542,30 @@ body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:aut
 .ds-tg button.on{background:var(--dcd);color:var(--tx)}
 .ds button:focus-visible,.ds a:focus-visible{outline:2px solid var(--k);outline-offset:2px}
 /* 판: 4열 × 3줄 */
-.ds-g{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1.15fr 1fr .6fr;gap:var(--s2)}
+.ds-g{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1.3fr 1.08fr 1fr;gap:var(--s2)}
 /* 1줄: 출역 | 장비 점검(2칸) | 안전·일정(세로 2줄) · 3줄: 협력사(2칸) | 작업허가서(2칸) */
 .ds-e{grid-column:2/4}.ds-s{grid-column:4;grid-row:1/3}.ds-o{grid-column:1/3}.ds-p{grid-column:3/5}
 .ds-eq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:calc(var(--u)*2)}
 .ds-eql,.ds-eqr{display:flex;flex-direction:column;min-height:0}
 .ds-eq .ds-big{margin-bottom:var(--s2)}.ds-eq .ds-trk-hero{margin-bottom:var(--s1)}
 .ds-eq .ds-ty{margin-top:0}
-.ds-dn{margin-top:auto;padding-top:var(--s2)}
+.ds-dn{margin-top:auto;padding-top:var(--s1)}
+.ds-eq .ds-rows .ds-row{padding:var(--s0) 0}
 .ds-dm{display:flex;align-items:baseline;gap:var(--s2);width:100%;min-height:0;margin-top:var(--s1);padding:0;border:0;background:none;font:inherit;font-size:calc(var(--u)*.75);color:var(--sb);text-align:left;cursor:pointer}
 .ds-dm b{font-weight:600;color:var(--tx)}.ds-dm b.al{color:var(--al)}.ds-dm i{font-style:normal;margin-left:auto}.ds-dm:hover>span{text-decoration:underline;text-underline-offset:3px}
 /* 미제출자 명단 (모달) */
 .dsm-p{padding:12px 0;border-bottom:1px solid var(--line)}.dsm-p:last-child{border-bottom:0}.dsm-p>b{font-size:16px}
 .dsm-i{margin-top:4px}.dsm-i span{font-size:13px;color:var(--sub)}.dsm-i p{margin:2px 0 0;font-size:14px}
 .ds-done span{font-weight:600}
+/* 작업허가서 표: 머리줄 고정, 나머지는 안에서 내려 봄 */
+.ds-pt{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.ds-pt table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ds-pt th{position:sticky;top:0;background:var(--dcd);text-align:left;font-weight:400;font-size:calc(var(--u)*.75);color:var(--sb);padding:0 var(--s1) var(--s1) 0;border-bottom:1px solid var(--ln)}
+.ds-pt td{padding:var(--s0) var(--s1) var(--s0) 0;height:calc(var(--u)*1.75);border-bottom:1px solid var(--ln);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sb)}
+.ds-pt td:nth-child(2){color:var(--tx);font-weight:600}.ds-pt td:nth-child(6){padding-right:0;color:var(--tx)}
+.ds-pt th:nth-child(1){width:calc(var(--u)*5)}.ds-pt th:nth-child(2){width:15%}.ds-pt th:nth-child(3){width:15%}.ds-pt th:nth-child(4){width:20%}.ds-pt th:nth-child(6){width:calc(var(--u)*7.5)}
+.ds-st{display:inline-block;padding:0 var(--s1);border-radius:var(--br);background:var(--trk);font-size:calc(var(--u)*.75);font-weight:600;color:var(--sb);line-height:1.6}.ds-st.q{background:var(--k18);color:var(--k)}
+.ds-pt td.m{display:none}
 /* 안전·일정: 위 세 줄 + 이번 달 일정표 (이번 주가 맨 위, 위로 넘기면 지난 주) */
 .ds-sch{margin-top:var(--s2);flex:1;min-height:0;display:flex;flex-direction:column}
 .ds-schh{display:flex;align-items:baseline;justify-content:space-between;font-weight:700;padding-bottom:var(--s1);border-bottom:1px solid var(--ln)}.ds-schh>span{color:var(--sb);font-weight:400;font-size:calc(var(--u)*.75)}
@@ -624,7 +634,11 @@ body.is-home main:has(>.ds-wrap)>:not(.ds-wrap){max-width:1280px;margin-left:aut
  .ds-g{display:flex;flex-direction:column}.ds-cols{height:160px;flex:none}.ds-do{height:120px}
  /* 좁은 화면에선 카드 높이가 내용만큼이라 margin-top:auto가 0이 됨 → 같은 규칙 간격(24)을 직접 줌 */
  .ds-pair{margin-top:var(--s3)}.ds-dl{flex:none;flex-direction:column;align-items:stretch}.ds-dl .ds-do{align-self:center}.ds-c h3{margin-bottom:var(--s2)}.ds-two{grid-template-columns:1fr}.ds-two.ds-rows .ds-row:nth-last-child(2){border-bottom:1px solid var(--ln)}
- .ds-eq{grid-template-columns:1fr}.ds-eq .ds-ty{margin-top:var(--s3)}.ds-schl{max-height:320px}.ds-p{min-height:120px}
+ .ds-eq{grid-template-columns:1fr}.ds-eq .ds-ty{margin-top:var(--s3)}.ds-schl{max-height:320px}.ds-p{min-height:120px}.ds-pt{max-height:calc(var(--u)*16)}
+ /* 폰: 한 건 두 줄 (상태·대상·기간 / 업체·장소·내용) */
+ .ds-pt thead,.ds-pt td:nth-child(3),.ds-pt td:nth-child(4),.ds-pt td:nth-child(5){display:none}.ds-pt table,.ds-pt tbody{display:block}
+ .ds-pt tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--s1);row-gap:2px;align-items:baseline;padding:var(--s1) 0;border-bottom:1px solid var(--ln)}
+ .ds-pt td{height:auto;padding:0;border:0}.ds-pt td.m{display:block;grid-column:1/-1}.ds-pt{padding-right:var(--s1)}.ds-p h3{flex-wrap:wrap;row-gap:var(--s0)}
  .ds-home .ds-g,.ds-home #dsFs,.ds-home .ds-meta{display:none}
  .ds-home .ds-mini{display:flex}
  .ds-home .ds-more{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:0;background:var(--k, #0A7CFF);color:#fff;font:inherit;font-weight:600;font-size:14px}

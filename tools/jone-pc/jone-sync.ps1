@@ -136,4 +136,49 @@ foreach ($date in $dates) {
     Write-Log $m; try { Push $cred @{ err = $m } | Out-Null } catch {}
   }
 }
+
+# 3) 안전작업허가 요청·승인 (조회만. 승인·반려·저장은 안 함)
+#    어제~내일에 허가기간이 걸친 건, 대상작업마다 한 줄. 보내는 칸: 상태·기간·업체·대상·장소·내용 (사람 이름·연락처 없음). 반려된 건은 뺌
+#    2026-12-04 운영자가 개발자 도구에서 확인: selectSafOpList.do(신청 목록) → selectTgtOpList.do(한 건의 대상작업)
+function Fmt-DT([string]$d, [string]$t) {
+  $d = "$d".Trim(); if ($d.Length -ne 8) { return '' }
+  $r = $d.Substring(0, 4) + '-' + $d.Substring(4, 2) + '-' + $d.Substring(6, 2)
+  $t = "$t".Trim(); if ($t.Length -eq 4) { $r += ' ' + $t.Substring(0, 2) + ':' + $t.Substring(2, 2) }
+  return $r
+}
+$PermUrl = "$Jone/sfas/regCompanySafetyOperationPermissionDemandConfirm"
+try {
+  Write-Host "안전작업허가 읽는 중…"
+  $lo = $now.AddDays(-1).ToString('yyyyMMdd'); $hi = $now.AddDays(1).ToString('yyyyMMdd')
+  $permits = New-Object System.Collections.ArrayList; $seenDem = @{}
+  foreach ($ym in @($now.AddMonths(-1).ToString('yyyyMM'), $now.ToString('yyyyMM'))) {
+    $q = [ordered]@{}; foreach ($k in $site.Keys) { if ($k -ne 'COMPANY_ID') { $q[$k] = $site[$k] } }
+    $q.OP_YM = $ym; $q.STS_CODE = 'ALL'; $q.PERM_NO = ''; $q.CFMOR_USER_NAME = ''
+    $j = (Send-Json "$PermUrl/selectSafOpList.do" @{ wdmScAll = $q } $s) | ConvertFrom-Json
+    if ("$($j.rsMsg.statusCode)" -ne 'S') { throw "목록 조회 실패 ($($j.rsMsg.message))" }
+    foreach ($x in @($j.wdlSafOp)) {
+      if (-not $x) { continue }
+      $dem = "$($x.DEM_SN)"; if ($seenDem.ContainsKey($dem)) { continue }
+      $b = "$($x.OP_BEG_DATE)".Trim(); $e = "$($x.OP_END_DATE)".Trim(); if (-not $e) { $e = $b }
+      if (-not $b -or $b -gt $hi -or $e -lt $lo -or "$($x.REJ_DT)".Trim()) { continue }
+      $seenDem[$dem] = 1
+      $code = 0; [void][int]::TryParse("$($x.STS_CODE)", [ref]$code)
+      $base = [ordered]@{ st = $(if ($code -ge 30) { 'ok' } else { 'req' }); sn = "$($x.STS_NAME)".Trim()
+        from = (Fmt-DT $b $x.OP_BEG_TIME); to = (Fmt-DT $e $x.OP_END_TIME); co = "$($x.COOP_COMPANY_NAME)".Trim() }
+      $key = [ordered]@{ COMPANY_ID = $x.COMPANY_ID; PROJ_CODE = $x.PROJ_CODE; COOP_COMPANY_ID = $x.COOP_COMPANY_ID; COOP_PROJ_CODE = $x.COOP_PROJ_CODE; DEM_SN = $x.DEM_SN }
+      $ops = @()
+      try { $tj = (Send-Json "$PermUrl/selectTgtOpList.do" @{ wdmScTgtOp = $key } $s) | ConvertFrom-Json; $ops = @($tj.wdlTgtOp | Where-Object { $_ }) } catch {}
+      if (-not $ops.Count) { $ops = @([pscustomobject]@{ OP_NAME = ''; OP_PL = ''; OP_CONT = '' }) }
+      foreach ($o in $ops) {
+        $one = [ordered]@{}; foreach ($k in $base.Keys) { $one[$k] = $base[$k] }
+        $one.target = "$($o.OP_NAME)".Trim(); $one.place = "$($o.OP_PL)".Trim(); $one.work = "$($o.OP_CONT)".Trim()
+        [void]$permits.Add($one)
+      }
+    }
+  }
+  $r = Push $cred @{ permits = @($permits) }
+  Write-Log "작업허가 $($r.n)건 보냄"
+} catch {
+  Write-Log "작업허가를 읽거나 보내지 못했습니다: $($_.Exception.Message)"   # 출입 기록 상태는 건드리지 않음
+}
 if ($st.failDate) { $st.failDate = ''; Save-State $st }

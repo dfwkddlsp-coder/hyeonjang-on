@@ -4,7 +4,7 @@ import { body, fail, json, uid } from '../lib/http.js';
 import { sha256, safeEq } from '../lib/crypto.js';
 import { requirePerm } from '../lib/perms.js';
 import { requireAdmin } from '../lib/session.js';
-import { cleanRows, joneGet, jonePrune, jonePut, kstDate } from '../lib/jone.js';
+import { cleanPermits, cleanRows, joneGet, jonePrune, jonePut, kstDate } from '../lib/jone.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -13,10 +13,11 @@ async function get({ req, env, url }) {
   await requirePerm(req, env, 'dash.view', '안전현황을 볼 권한이 없습니다');
   const date = url.searchParams.get('date') || kstDate();
   if (!DATE.test(date)) fail(400, '날짜 형식');
-  const [day, st, key] = await Promise.all([joneGet(env, date), joneGet(env, 'status'), joneGet(env, 'key')]);
+  const [day, st, key, pm] = await Promise.all([joneGet(env, date), joneGet(env, 'status'), joneGet(env, 'key'), joneGet(env, 'permits')]);
   const d = day || { at: 0, rows: [] }, s = st || {};
   return json({ date, at: d.at, rows: d.rows,
-    status: { ok: !!s.ok, at: s.at || 0, tried: s.tried || 0, err: s.err || '', pc: !!key } });
+    status: { ok: !!s.ok, at: s.at || 0, tried: s.tried || 0, err: s.err || '', pc: !!key },
+    ...(pm ? { permits: pm.list, permitsAt: pm.at } : {}) });   // 작업허가: 사무실 PC가 한 번이라도 보냈을 때만
 }
 
 // POST /api/jone/push  (Authorization: Bearer <전송 키>, 로그인 없음)
@@ -30,6 +31,11 @@ async function push({ req, env }) {
   if (b.err) {
     await jonePut(env, 'status', { ...st, ok: false, err: String(b.err).slice(0, 200), tried: Date.now() });
     return json({ ok: true });
+  }
+  if (Array.isArray(b.permits)) {   // { permits:[...] } → 안전작업허가 목록을 통째로 바꿈 (출입 상태는 건드리지 않음)
+    const list = cleanPermits(b.permits);
+    await jonePut(env, 'permits', { at: Date.now(), list });
+    return json({ ok: true, n: list.length });
   }
   if (!DATE.test(b.date || '') || b.date > kstDate(Date.now(), 1) || b.date < kstDate(Date.now(), -7)) fail(400, '날짜 형식');
   const rows = cleanRows(b.rows);
