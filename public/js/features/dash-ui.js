@@ -12,6 +12,8 @@ const dsLabel=(label,view)=>view?dsLink(view,h(label)):`<span>${h(label)}</span>
 /* 가로 막대 한 줄: 이름 · 값 · 오른쪽 값 + 막대 (모든 가로 막대 같은 두께·모서리) */
 const dsBar=(head,pct,warn)=>`<div class="ds-pg">${head}<div class="ds-trk"><i style="width:${Math.min(100,pct)}%"${warn?' class="al"':''}></i></div></div>`;
 const dsProg=(label,v,t,{view,warn}={})=>dsBar(`<div class="ds-pgt">${dsLabel(label,view)}<em>${dsN(v)}명</em><b>${dsPct(v,t)}%</b></div>`,dsPct(v,t),warn);
+/* 한 막대에 여러 칸 (대장 일치·관리자…): 위에 칸마다 색 점·이름·명·%, 막대는 칸 색대로 이어 붙임. parts=[{l,v,c}] */
+const dsStack=(parts,t)=>`<div class="ds-pg ds-pg-hero">${parts.map(p=>`<div class="ds-pgt"><span><i class="ds-sw" style="background:${p.c}"></i>${h(p.l)}</span><em>${dsN(p.v)}명</em><b>${dsPct(p.v,t)}%</b></div>`).join('')}<div class="ds-trk ds-stk">${parts.map(p=>`<i style="width:${t?p.v/t*100:0}%;background:${p.c}"></i>`).join('')}</div></div>`;
 /* 장비 종류 한 줄: 점검 수 / 대상 대수 (미점검 있으면 숫자만 경고색) */
 const dsRatio=(label,ok,n,unit,warn)=>dsBar(`<div class="ds-pgt"><span>${h(label)}</span><em></em><b${warn?' class="al"':''}>${ok}<small> / ${n}${unit}</small></b></div>`,dsPct(ok,n));
 /* 점검 완료 한 줄: 이름 · 완료 / 전체 · % + 막대, 아래에 미제출 사람 수 (있으면 숫자만 경고색) */

@@ -64,3 +64,12 @@ test('집계: 고령·취약·유소견·외국인·시간대·평균 (평균이
   assert.equal(s.firstIn, '05:50');
   assert.equal(C.hm(419.7), '07:00');
 });
+
+test('관리자: 대장에 없고 이름이 사용자·운영자 계정과 같은 사람만, 외부인원에서 뺌', () => {
+  const W = [{ name: '김철수', birth: '19600101' }];
+  const rows = [{ n: '김철수', b: '1960-01-01' }, { n: '박 관리', b: '1980-02-02' }, { n: '최외부', b: '1985-03-03' }];
+  const s = C.stats(rows, W, { ...CFG, staff: ['박관리', '김철수', ''] }, NOW);
+  assert.deepEqual([s.total, s.ours, s.staff, s.ext], [3, 1, 1, 1]);
+  const s0 = C.stats(rows, W, CFG, NOW);
+  assert.deepEqual([s0.staff, s0.ext], [0, 2]);
+});

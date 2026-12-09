@@ -47,12 +47,14 @@ const DASH_CALC=(()=>{
   const ageBand=a=>a==null?4:a<40?0:a<50?1:a<60?2:3;
   function stats(rows,workers,cfg,now=new Date()){
     const ps=people(rows,workers,now),ours=ps.filter(p=>p.w),kws=kwList(cfg);
+    /* 관리자: 대장에 없고 이름이 사용자·운영자 계정(cfg.staff)과 같은 사람 */
+    const stf=new Set((cfg.staff||[]).map(norm).filter(Boolean)),staff=ps.filter(p=>!p.w&&stf.has(norm(p.n))).length;
     const find=new Set(ours.filter(p=>hasFinding(p.w,kws)));
     const fr=ours.filter(p=>isForeign(p.w)),nat={},band=[0,0,0,0,0],co={},arr=Array(ARR.length).fill(0);
     fr.forEach(p=>{const n=String(p.w.nation||'').trim()||'국적 미입력';nat[n]=(nat[n]||0)+1});
     ps.forEach(p=>{band[ageBand(p.age)]++;const k=p.co||'(업체 없음)';co[k]=(co[k]||0)+1});
     const ts=ps.map(p=>toMin(p.t)).filter(m=>m!=null);ts.forEach(m=>arr[arrBin(m)]++);
-    return {total:ps.length,ours:ours.length,ext:ps.length-ours.length,
+    return {total:ps.length,ours:ours.length,staff,ext:ps.length-ours.length-staff,
       elder:ours.filter(p=>p.age!=null&&p.age>=cfg.elder).length,
       vuln:ours.filter(p=>(p.age!=null&&p.age>=cfg.vuln)||find.has(p)).length,
       find:find.size,foreign:fr.length,nat,band,co,cos:Object.keys(co).length,arr,

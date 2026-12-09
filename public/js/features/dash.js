@@ -66,7 +66,7 @@ function dashNatParts(nat){
   return p}
 
 /* 폰 홈 화면 요약 */
-const dashMini=(s,eq)=>`<div class="ds-mini"><div class="ds-ks">${dsKpi('오늘 출역',`${dsN(s.total)}<small>명</small>`,'',`대장 일치 ${s.ours} · 외부 ${s.ext}`)}${dsKpi('고령',s.elder)}${dsKpi('취약',s.vuln)}</div>
+const dashMini=(s,eq)=>`<div class="ds-mini"><div class="ds-ks">${dsKpi('오늘 출역',`${dsN(s.total)}<small>명</small>`,'',`대장 일치 ${s.ours} · 관리자 ${s.staff} · 외부 ${s.ext}`)}${dsKpi('고령',s.elder)}${dsKpi('취약',s.vuln)}</div>
    <div class="ds-ks">${dsKpi('장비 점검',`${eq.ok}<small>/${eq.n-eq.rest}대</small>`)}${dsKpi('미점검',`${eq.no}<small>대</small>`,eq.no?'al':'')}${dsKpi('외국인',s.foreign)}</div></div>`;
 
 /* 오늘 안전·일정 (다른 기능의 자료) */
@@ -111,7 +111,7 @@ function dashPermit(d,t){const L=d&&d.permits;
       :'<p class="ds-empty">오늘 작업허가 없음</p>'}}
 function dashBoard(home){
   const t=today(),d=DASH.data,att=d&&d.date===t?d:null,c=dashCfg();
-  const s=DASH_CALC.stats(att?att.rows:[],W,c),eq=dashEquip(),target=eq.n-eq.rest;
+  const s=DASH_CALC.stats(att?att.rows:[],W,{...c,staff:d&&d.staff}),eq=dashEquip(),target=eq.n-eq.rest;
   const dt=new Date(),th=dashTheme();
   const tyE=Object.entries(eq.ty).sort((a,b)=>b[1].n-a[1].n),coE=Object.entries(s.co).sort((a,b)=>b[1]-a[1]);
   return `<div class="ds-wrap${home?' ds-home':''}"><div class="ds ${th}" id="ds">
@@ -123,7 +123,7 @@ function dashBoard(home){
    ${home?dashMini(s,eq):''}
    <div class="ds-g">
     ${dsCard('ds-a','오늘 출역',`<p class="ds-big">${dsN(s.total)}<small>명</small></p>
-     <div class="ds-pg ds-pg-hero"><div class="ds-pgt"><span>대장 일치 ${dsN(s.ours)}명</span><em></em><b>${dsPct(s.ours,s.total)}%</b></div><div class="ds-trk"><i style="width:${dsPct(s.ours,s.total)}%"></i></div></div>
+     ${dsStack([{l:'대장 일치',v:s.ours,c:'var(--k)'},{l:'관리자',v:s.staff,c:'var(--k36)'}],s.total)}
      <div class="ds-pair"><div><span>외부인원</span><b>${dsN(s.ext)}<small>명</small></b></div><div><span>평균 출근</span><b>${s.avgIn}</b></div></div>`)}
     ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div class="ds-eql"><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
      <div class="ds-trk ds-trk-hero"><i style="width:${dsPct(eq.ok,target)}%"></i></div>

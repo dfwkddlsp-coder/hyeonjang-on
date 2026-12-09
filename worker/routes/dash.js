@@ -8,14 +8,16 @@ import { cleanPermits, cleanRows, joneGet, jonePrune, jonePut, kstDate } from '.
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// GET /api/dash?date=YYYY-MM-DD → { date, at, rows, status }
+// GET /api/dash?date=YYYY-MM-DD → { date, at, rows, staff, status, permits?, permitsAt? }
 async function get({ req, env, url }) {
   await requirePerm(req, env, 'dash.view', '안전현황을 볼 권한이 없습니다');
   const date = url.searchParams.get('date') || kstDate();
   if (!DATE.test(date)) fail(400, '날짜 형식');
-  const [day, st, key, pm] = await Promise.all([joneGet(env, date), joneGet(env, 'status'), joneGet(env, 'key'), joneGet(env, 'permits')]);
+  const [day, st, key, pm, us] = await Promise.all([joneGet(env, date), joneGet(env, 'status'), joneGet(env, 'key'), joneGet(env, 'permits'),
+    env.DB.prepare("SELECT DISTINCT trim(name) AS n FROM users WHERE active=1 AND role IN ('user','admin') AND trim(name)<>''").all()]);
   const d = day || { at: 0, rows: [] }, s = st || {};
   return json({ date, at: d.at, rows: d.rows,
+    staff: us.results.map((r) => r.n),   // 사용자·운영자 계정 이름만 (출역 중 '관리자' 세기용)
     status: { ok: !!s.ok, at: s.at || 0, tried: s.tried || 0, err: s.err || '', pc: !!key },
     ...(pm ? { permits: pm.list, permitsAt: pm.at } : {}) });   // 작업허가: 사무실 PC가 한 번이라도 보냈을 때만
 }
