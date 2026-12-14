@@ -72,7 +72,8 @@ const RISK=(()=>{
   ];
   const TR={};LANGS.slice(1).forEach(([l],i)=>{TR[l]={};T.forEach(r=>{TR[l][r[0]]=r[i+1]})});
   /** 설정(S.risk) + 기본값 */
-  const cfg=r=>{r=r||{};return {kinds:typeof r.kinds==='string'&&r.kinds.trim()?r.kinds:KINDS,langs:Array.isArray(r.langs)&&r.langs.length?r.langs:LANGS.map(x=>x[0]),q:Array.isArray(r.q)&&r.q.length?r.q:Q,tr:r.tr||{}}};
+  const PLACES=Array.from({length:11},(_,i)=>(5301+i)+'동').join('\n'); /* 작업장 동 목록 기본값 (설정에서 바꿈) */
+  const cfg=r=>{r=r||{};return {kinds:typeof r.kinds==='string'&&r.kinds.trim()?r.kinds:KINDS,places:typeof r.places==='string'&&r.places.trim()?r.places:PLACES,langs:Array.isArray(r.langs)&&r.langs.length?r.langs:LANGS.map(x=>x[0]),q:Array.isArray(r.q)&&r.q.length?r.q:Q,tr:r.tr||{}}};
   const tr=(c,l,ko)=>l==='ko'||!ko?ko:((c.tr[l]||{})[ko]||(TR[l]||{})[ko]||'');
   /** 번역할 한국어 문장 전부 (질문·보기·화면 문장) */
   const strings=c=>[...new Set([...UI,...c.q.flatMap(q=>[q.t,...(q.opts||[])])].filter(Boolean))];

@@ -48,7 +48,7 @@ R.settings=()=>{
   ${can('set.forms')?'<div class="card" data-sc="forms"><b>카테고리</b> <span class="small muted">— 카테고리마다 홈 타일이 생깁니다. 유형: PDF 문서함 · 사진대지 · 점검표 · 작성 양식</span><div id="dcBox" style="margin-top:6px"></div></div>':''}
   ${can('set.forms')?'<div class="card" data-sc="forms"><b>양식 문구</b> <span class="small muted">— 인쇄되는 확인서·통지서의 제목과 문구. 비우면 기본 문구</span><div id="fmBox" style="margin-top:6px"></div></div>':''}
   ${can('set.excel')?'<div class="card" data-sc="excel"><b>엑셀 칸 이름</b> <span class="small muted">— 근로자·장비 엑셀 확인 화면에서 직접 골라 기억한 칸 제목. 다음부터 자동으로 찾습니다</span><div id="caBox" style="margin-top:6px"></div></div>':''}
-  ${can('set.forms')?'<div class="card" data-sc="forms"><b>홈 화면 배치</b> <span class="small muted">— 바꾸는 즉시 저장되고 모든 사용자 홈에 같게 적용됩니다</span><div id="hlBox" style="margin-top:6px"></div></div>':''}
+  ${can('set.forms')?'<div class="card" data-sc="forms"><b>홈 화면 배치</b> <span class="small muted">— 바꾸는 즉시 저장되고 모든 사용자 홈에 같게 적용됩니다</span><div id="hlBox" style="margin-top:10px"></div></div>':''}
   <div class="card" data-sc="site"><b>삼진아웃 기준</b>
    <label class="f">누적 기간</label><select class="inp" id="sP">${[[0,'공사 기간 전체 누적'],[3,'최근 3개월'],[6,'최근 6개월'],[12,'최근 12개월']].map(([v,t])=>`<option value="${v}" ${S.periodMonths==v?'selected':''}>${t}</option>`).join('')}</select>
    ${S.levels.map((l,i)=>`<div style="border-left:6px solid var(--l${i+1});padding-left:10px;margin-top:12px"><div class="grid g2"><div><label class="f">${i+1}차 명칭</label><input class="inp" data-ln="${i}" value="${h(l.name)}"></div><div><label class="f">스티커 색</label><input class="inp" data-ls="${i}" value="${h(l.sticker)}"></div></div><label class="f">조치사항 (줄바꿈 구분)</label><textarea class="inp" data-la="${i}">${h(l.act)}</textarea></div>`).join('')}

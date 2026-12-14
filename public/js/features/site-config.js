@@ -39,19 +39,52 @@ function bindForms(){const box=$('#fmBox');if(!box)return;
   const commit=async f=>{S.forms=f;await saveSettings();if(SERVER)await queueShared();toast('양식 문구 저장됨')};
   $('#fmSave').onclick=()=>{const f={};$$('[data-fm]',box).forEach(x=>{const v=x.value.trim();if(v)f[x.dataset.fm]=v});commit(f)};
   $('#fmReset').onclick=async()=>{if(!confirm('모든 양식 문구를 기본값으로 되돌릴까요?'))return;await commit({});bindForms()}}
-function bindHomeLayout(){const box=$('#hlBox');if(!box)return;let L=homeLayout();
-  const N=hlNames();
-  const commit=async()=>{S.homeLayout=L.map(it=>({k:it.k,wide:it.wide,hide:it.hide,name:it.name||''}));await saveSettings();if(SERVER)await queueShared();render();renderNav();toast('홈 배치 저장됨')};
-  const render=()=>{box.innerHTML=L.map((it,i)=>`<div class="row" style="padding:7px 0;border-top:1px solid var(--line);gap:8px;flex-wrap:nowrap">
-      <span class="small muted" style="width:18px">${i+1}</span><input class="inp grow" data-hn="${i}" value="${h(it.name||'')}" placeholder="${h(N[it.k])}" style="min-width:0;padding:6px 8px;font-size:14px;${it.hide?'opacity:.45':''}" title="타일 이름 (비우면 기본 이름)">
-      <label class="small row" style="gap:4px;flex-wrap:nowrap"><input type="checkbox" data-hw="${i}" ${it.wide?'checked':''}>넓게</label>
-      <label class="small row" style="gap:4px;flex-wrap:nowrap"><input type="checkbox" data-hs="${i}" ${it.hide?'':'checked'}>보이기</label>
-      <button class="btn sm line" data-hu="${i}" ${i?'':'disabled'} aria-label="위로">▲</button><button class="btn sm line" data-hd="${i}" ${i<L.length-1?'':'disabled'} aria-label="아래로">▼</button></div>`).join('')+
-      '<button class="btn sm ghost" id="hlReset" style="margin-top:8px">기본 배치로 되돌리기</button>';
-    $$('[data-hw]',box).forEach(c=>c.onchange=()=>{L[+c.dataset.hw].wide=c.checked;commit()});
-    $$('[data-hn]',box).forEach(c=>c.onchange=()=>{L[+c.dataset.hn].name=c.value.trim();commit()});
-    $$('[data-hs]',box).forEach(c=>c.onchange=()=>{L[+c.dataset.hs].hide=!c.checked;commit()});
-    $$('[data-hu]',box).forEach(b=>b.onclick=()=>{const i=+b.dataset.hu;[L[i-1],L[i]]=[L[i],L[i-1]];commit()});
-    $$('[data-hd]',box).forEach(b=>b.onclick=()=>{const i=+b.dataset.hd;[L[i+1],L[i]]=[L[i],L[i+1]];commit()});
-    $('#hlReset').onclick=()=>{if(!confirm('홈 배치를 기본값으로 되돌릴까요?'))return;S.homeLayout=[];L=homeLayout();commit()}};
+/* 홈 화면 배치: 아이폰 홈처럼 타일을 끌어서 옮김 (마우스는 바로, 손가락은 길게 눌러서). 타일을 누르면 이름·넓게·보이기.
+   바꾸는 즉시 저장되고 모든 사용자 홈에 같게 적용 */
+function bindHomeLayout(){const box=$('#hlBox');if(!box)return;let L=homeLayout();const N=hlNames();
+  const commit=async msg=>{S.homeLayout=L.map(it=>({k:it.k,wide:it.wide,hide:it.hide,name:it.name||''}));await saveSettings();if(SERVER)await queueShared();renderNav();toast(msg||'홈 배치 저장됨')};
+  const ic=k=>k.startsWith('d_')?'plans':k;
+  const render=()=>{box.className='hl-board';
+    box.innerHTML=`<div class="hl-grid">${L.map((it,i)=>`<div class="hl-t${it.wide?' wide':''}${it.hide?' off':''}" data-i="${i}" role="button" tabindex="0" aria-label="${h(it.name||N[it.k])} (끌어서 옮기기, 누르면 설정)">
+        <span class="hl-ic"><i class="i i-${ic(it.k)}"></i></span><b>${h(it.name||N[it.k])}</b>${it.hide?'<small>숨김</small>':it.wide?'<small>넓게</small>':''}</div>`).join('')}</div>
+      <div class="hl-foot"><span>${matchMedia('(pointer:coarse)').matches?'길게 눌러 끌어 옮기세요':'끌어서 옮기세요'} · 누르면 이름·넓게·숨기기</span><button type="button" class="btn sm ghost" id="hlReset">기본 배치로</button></div>`;
+    $('#hlReset',box).onclick=()=>{if(!confirm('홈 배치를 기본값으로 되돌릴까요?'))return;S.homeLayout=[];L=homeLayout();render();commit('기본 배치로 되돌렸습니다')};
+    $$('.hl-t',box).forEach(t=>bindDrag(t))};
+  /* 타일 설정: 이름·넓게·보이기 */
+  const edit=i=>{const it=L[i];
+    openModal('타일 설정',`<label class="f">이름 <span class="muted">(비우면 「${h(N[it.k])}」)</span></label><input class="inp" id="hlN" value="${h(it.name||'')}" placeholder="${h(N[it.k])}">
+      <label class="row" style="gap:8px;margin-top:14px"><input type="checkbox" id="hlW" ${it.wide?'checked':''}> 넓게 (두 칸)</label>
+      <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="hlS" ${it.hide?'':'checked'}> 홈에 보이기</label>
+      <button class="btn" id="hlOk" style="width:100%;margin-top:16px">확인</button>`,m=>{$('#hlOk',m).onclick=()=>{it.name=$('#hlN',m).value.trim();it.wide=$('#hlW',m).checked;it.hide=!$('#hlS',m).checked;closeModal();render();commit()}})};
+  /* 끌기: 놓을 자리를 손가락 아래 타일로 정하고, 다른 타일은 미끄러지듯 자리를 비킴 (FLIP) */
+  const bindDrag=t=>{let st=null,timer=0;
+    const grid=()=>$('.hl-grid',box);
+    const flip=fn=>{const ts=$$('.hl-t',box).filter(x=>x!==st.el),r0=new Map(ts.map(x=>[x,x.getBoundingClientRect()]));fn();
+      ts.forEach(x=>{const a=r0.get(x),b=x.getBoundingClientRect();if(!a||(a.left===b.left&&a.top===b.top))return;x.style.transition='none';x.style.transform=`translate(${a.left-b.left}px,${a.top-b.top}px)`;
+        requestAnimationFrame(()=>{x.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';x.style.transform=''})})};
+    const follow=(x,y)=>{const g=grid().getBoundingClientRect();st.el.style.transform=`translate(${x-g.left-st.gx-st.el.offsetLeft}px,${y-g.top-st.gy-st.el.offsetTop}px) scale(1.04)`};
+    const begin=(x,y)=>{st.on=true;st.el.classList.add('drag');box.classList.add('dragging');haptic('press');follow(x,y)};
+    const block=e=>{if(st&&st.on&&e.cancelable)e.preventDefault()}; /* 끄는 동안 화면이 스크롤되지 않게 */
+    const move=e=>{if(!st)return;const x=e.clientX,y=e.clientY;
+      if(!st.on){if(Math.hypot(x-st.x,y-st.y)>8){if(st.touch)end(null,true);else begin(x,y)}return}
+      e.preventDefault();follow(x,y);
+      st.el.style.visibility='hidden';const under=document.elementFromPoint(x,y);st.el.style.visibility='';
+      const o=under&&under.closest('.hl-t');if(!o||o===st.el||!box.contains(o))return;
+      const r=o.getBoundingClientRect(),after=o.compareDocumentPosition(st.el)&Node.DOCUMENT_POSITION_PRECEDING;
+      /* 가운데를 넘어야 자리를 바꿈 (왔다 갔다 떨리지 않게) */
+      if(after?(x<r.left+r.width*.35&&y<r.bottom):(x>r.left+r.width*.65||y>r.bottom-4))return;
+      flip(()=>o.parentNode.insertBefore(st.el,after?o.nextSibling:o));haptic('tick');follow(x,y)};
+    const end=(e,cancel)=>{clearTimeout(timer);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);document.removeEventListener('touchmove',block);
+      if(!st)return;const was=st;st=null;box.classList.remove('dragging');
+      if(!was.on){if(!cancel&&e&&e.type==='pointerup')edit(+t.dataset.i);return}
+      was.el.style.transition='transform .18s ease';was.el.style.transform='';setTimeout(()=>{was.el.classList.remove('drag');was.el.style.transition=''},180);
+      const order=$$('.hl-t',box).map(x=>+x.dataset.i);if(order.every((v,i)=>v===i))return;
+      L=order.map(i=>L[i]);setTimeout(()=>{render();commit()},190)};
+    t.onpointerdown=e=>{if(e.button>0)return;const r=t.getBoundingClientRect();
+      st={el:t,x:e.clientX,y:e.clientY,gx:e.clientX-r.left,gy:e.clientY-r.top,on:false,touch:e.pointerType!=='mouse'};
+      document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+      document.addEventListener('touchmove',block,{passive:false});
+      if(st.touch)timer=setTimeout(()=>{if(st&&!st.on)begin(st.x,st.y)},280)};
+    t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit(+t.dataset.i)}};
+    t.oncontextmenu=e=>e.preventDefault()};
   render()}

@@ -90,7 +90,7 @@ function svResults(C,s,afterClose){
     if(afterClose&&untr&&trb)trb.click();
     $$('[data-mv]',b).forEach(x=>x.onclick=()=>{const [rid,qid]=x.dataset.mv.split('|'),r=SR.find(y=>y.id===rid);if(!r)return;
       const text=(r.ans||{})[qid]||'',ko=(r.tr||{})[qid]||'',place=(r.ans||{}).q4p||'';
-      closeModal();riskForm(C,null,{from:r.id,place:(r.tr||{}).q4p||place,company:r.company,hz:[{kind:'',desc:ko||text,op:`${text}${ko&&ko!==text?` (번역: ${ko})`:''} — 설문 ${r.name}`,p:0,s:0,fix:'',owner:'',due:'',pre:[],post:[],done:false}]})});
+      closeModal();riskForm(C,null,{from:r.id,place:(r.tr||{}).q4p||place,company:r.company,hz:[{kind:'',desc:ko||text,op:`${text}${ko&&ko!==text?` (번역: ${ko})`:''} — 설문 ${r.name}`,p:0,s:0,fix:''}]})});
     $$('[data-rdel]',b).forEach(x=>x.onclick=async()=>{const r=SR.find(y=>y.id===x.dataset.rdel);if(!r||!confirm(`${r.name} 님의 응답을 삭제할까요?`))return;try{await remove('survresp',r.id);re()}catch(e){toast(e.message)}});
     const ab=$('#svAdd',b);if(ab)ab.onclick=()=>{closeModal();svPaperEntry(C,s)};
     const pr=$('#svPr',b);if(pr)pr.onclick=()=>printPages(docSurvey(s,rs,T));
@@ -158,6 +158,7 @@ function bindRiskSettings(card){
   const types={one:'하나 고르기',multi:'여러 개 고르기',text:'글쓰기'};
   const draw=()=>{const ss=RISK.strings({q:Q}),miss=l=>ss.filter(s=>!RISK.tr({tr:TRS},l,s)).length;
     card.innerHTML=`<b>위험성평가</b> <span class="small muted">— 순회 평가의 위험요인 빠른 선택, 근로자 설문 질문·언어·번역. 이미 연 설문은 바뀌지 않습니다.</span>
+     <label class="f">작업장 동 목록 (한 줄에 하나)</label><textarea class="inp" id="rsP" rows="4">${h(c.places)}</textarea>
      <label class="f">위험요인 빠른 선택 (한 줄에 하나)</label><textarea class="inp" id="rsK" rows="4">${h(c.kinds)}</textarea>
      <label class="f">설문 질문 <span class="muted">(업체·공종·이름·서명은 늘 맨 위·아래에 나옴)</span></label>
      ${Q.map((q,i)=>{const prev=Q.slice(0,i).filter(p=>p.type!=='text'&&p.opts.length);return `<div style="padding:8px 0;border-top:1px solid var(--line)">
@@ -173,7 +174,7 @@ function bindRiskSettings(card){
      <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" id="rsReset">기본 질문으로</button><span class="grow"></span><button type="button" class="btn sm" id="rsSave">위험성평가 설정 저장</button></div>`;
     const sync=()=>{$$('[data-qn]',card).forEach(x=>Q[+x.dataset.qn].no=x.value.trim());$$('[data-qt]',card).forEach(x=>Q[+x.dataset.qt].t=x.value.trim());
       $$('[data-qo]',card).forEach(x=>Q[+x.dataset.qo].opts=x.value.split('/').map(s=>s.trim()).filter(Boolean));$$('[data-qr]',card).forEach(x=>Q[+x.dataset.qr].req=x.checked);
-      $$('[data-qi]',card).forEach(x=>{const [id,j]=x.value.split(':');Q[+x.dataset.qi].if=x.value?{id,v:[+j]}:null});c.kinds=$('#rsK',card).value};
+      $$('[data-qi]',card).forEach(x=>{const [id,j]=x.value.split(':');Q[+x.dataset.qi].if=x.value?{id,v:[+j]}:null});c.kinds=$('#rsK',card).value;c.places=$('#rsP',card).value};
     $$('[data-qy]',card).forEach(x=>x.onchange=()=>{sync();const q=Q[+x.dataset.qy];q.type=x.value;if(q.type==='text')q.opts=[];else if(!q.opts.length)q.opts=['예','아니오'];draw()});
     $$('[data-qu]',card).forEach(x=>x.onclick=()=>{sync();const i=+x.dataset.qu;[Q[i-1],Q[i]]=[Q[i],Q[i-1]];draw()});
     $$('[data-qd]',card).forEach(x=>x.onclick=()=>{sync();const i=+x.dataset.qd;[Q[i+1],Q[i]]=[Q[i],Q[i+1]];draw()});
@@ -184,7 +185,7 @@ function bindRiskSettings(card){
     $$('[data-tl]',card).forEach(x=>x.onclick=()=>{sync();trDialog(x.dataset.tl)});
     $('#rsReset',card).onclick=()=>{if(!confirm('설문 질문을 기본으로 되돌릴까요? (번역 고친 것은 남음)'))return;Q=RISK.Q.map(q=>({...q,opts:q.opts.slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null}));draw()};
     $('#rsSave',card).onclick=async()=>{sync();if(Q.some(q=>!q.t||(q.type!=='text'&&q.opts.length<2)))return toast('질문 내용과 보기(2개 이상)를 넣으세요');
-      S.risk={kinds:c.kinds.trim(),langs,q:Q.map(q=>({id:q.id,no:q.no||'',t:q.t,type:q.type,opts:q.type==='text'?[]:q.opts,req:!!q.req,...(q.if?{if:q.if}:{})})),tr:TRS};
+      S.risk={kinds:c.kinds.trim(),places:c.places.trim(),langs,q:Q.map(q=>({id:q.id,no:q.no||'',t:q.t,type:q.type,opts:q.type==='text'?[]:q.opts,req:!!q.req,...(q.if?{if:q.if}:{})})),tr:TRS};
       await saveSettings();if(SERVER)await queueShared();toast('위험성평가 설정을 저장했습니다')}};
   /* 한 언어의 번역 고치기: 한국어 문장 → 번역 칸. 기본 번역과 같으면 저장 안 함 */
   const trDialog=l=>{const ss=RISK.strings({q:Q});

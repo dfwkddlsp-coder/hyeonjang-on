@@ -678,3 +678,19 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .rk-cm{background:var(--chip);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px}
 .rk-tbl{width:100%;border-collapse:collapse;font-size:13px}.rk-tbl td,.rk-tbl th{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
 .rk-tbl img{height:28px;background:#fff;border-radius:4px}
+/* 설정 → 홈 화면 배치: 끌어서 옮기는 판 (흰 판 위에 조금 어두운 흰 타일) */
+.hl-board{background:#fff;border-radius:16px;container-type:inline-size;user-select:none;-webkit-user-select:none}
+.hl-grid{position:relative;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@container (min-width:560px){.hl-grid{grid-template-columns:repeat(4,1fr)}}
+.hl-t{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:80px;padding:12px;border-radius:16px;background:#F2F2F7;cursor:grab;touch-action:pan-y;-webkit-touch-callout:none}
+.hl-t.wide{grid-column:span 2}
+.hl-t b{font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hl-t small{font-size:11px;font-weight:700;color:var(--sub)}
+.hl-t .hl-ic{position:absolute;top:10px;right:12px;color:#8E8E93}.hl-t .hl-ic .i{width:20px;height:20px}
+.hl-t.off{opacity:.45}
+.hl-t.drag{z-index:5;cursor:grabbing;background:#E5E5EA;opacity:1}
+.hl-board.dragging .hl-t:not(.drag){animation:hl-wiggle .3s ease-in-out infinite alternate}
+@keyframes hl-wiggle{from{rotate:-.6deg}to{rotate:.6deg}}
+.hl-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){.hl-board.dragging .hl-t:not(.drag){animation:none}}
+.hl-foot .btn{white-space:nowrap;flex:none}
