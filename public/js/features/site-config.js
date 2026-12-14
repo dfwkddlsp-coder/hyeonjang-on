@@ -11,21 +11,29 @@ function homeLayout(){const N=hlNames();
 function applyHomeLayout(){const g=$('.hm-grid',V$());if(!g)return;
   for(const it of homeLayout()){const b=g.querySelector(`[data-hl="${it.k}"]`)||g.querySelector(`[data-go="${it.k}"]:not([data-hl])`);if(!b)continue;
     b.classList.toggle('wide',it.wide);b.hidden=it.hide;if(it.name)$('.nm',b).textContent=it.name;g.appendChild(b)}}
+/* 카테고리: 한 줄 목록(이름 · 유형 · 열람 · 건수), 누르면 고치는 창. 창에서 확인하면 바로 저장 */
 function bindDocCats(){const box=$('#dcBox');if(!box)return;let L=docCats().map(c=>({...c}));
-  const render=()=>{box.innerHTML=L.map((c,i)=>{const n=PL.filter(p=>(p.cat||'plans')===c.k).length+RC.filter(r=>r.cat===c.k).length;const ty=catType(c);
-      return `<div class="row" style="padding:7px 0;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap"><input class="inp grow" data-dn="${i}" value="${h(c.name)}" style="min-width:140px;padding:6px 8px;font-size:14px">
-      <select class="inp" data-dt="${i}" style="width:auto;padding:6px;font-size:13px" ${n?'disabled title="기록이 있으면 유형을 바꿀 수 없습니다"':''}>${Object.entries(CAT_TYPES).map(([k,l])=>`<option value="${k}" ${ty===k?'selected':''}>${l}</option>`).join('')}</select>
-      ${ty==='check'||ty==='form'?`<button class="btn sm" data-dc="${i}">${ty==='check'?`점검 항목 ${catItems(c).length}개`:`양식 칸 ${(c.fields||[]).length}개`} · 구성</button>`:''}
-      <select class="inp" data-ds="${i}" style="width:auto;padding:6px;font-size:13px"><option value="all" ${c.scope!=='staff'?'selected':''}>모두 열람</option><option value="staff" ${c.scope==='staff'?'selected':''}>운영자·관리자만</option></select>
-      <span class="small muted" style="white-space:nowrap">${n}건</span><button class="btn sm line" data-dd="${i}" ${n||L.length<2?'disabled':''} title="${n?'문서가 있으면 지울 수 없습니다':''}">삭제</button></div>`}).join('')+
-    '<div class="row" style="margin-top:8px"><button class="btn sm line" id="dcAdd"><i class="i i-plus"></i> 카테고리 추가</button><span class="sp" style="flex:1"></span><button class="btn sm" id="dcSave">저장</button></div>';
-    $$('[data-dn]',box).forEach(x=>x.oninput=()=>{L[+x.dataset.dn].name=x.value});
-    $$('[data-ds]',box).forEach(x=>x.onchange=()=>{L[+x.dataset.ds].scope=x.value});
-    $$('[data-dt]',box).forEach(x=>x.onchange=()=>{const c=L[+x.dataset.dt];c.type=x.value;render();if(x.value==='check'||x.value==='form')catConfig(c,saveCats)});
-    $$('[data-dc]',box).forEach(x=>x.onclick=()=>catConfig(L[+x.dataset.dc],saveCats));
-    $$('[data-dd]',box).forEach(x=>x.onclick=()=>{L.splice(+x.dataset.dd,1);render()});
-    $('#dcAdd').onclick=()=>{L.push({k:uid(),name:'새 문서함',scope:'all'});render();const ins=$$('[data-dn]',box);ins[ins.length-1].select()};
-    $('#dcSave').onclick=saveCats};
+  const cnt=c=>PL.filter(p=>(p.cat||'plans')===c.k).length+RC.filter(r=>r.cat===c.k).length+(typeof RK!=='undefined'?RK.filter(r=>r.cat===c.k).length:0);
+  const render=()=>{box.innerHTML=`<div class="s-list">${L.map((c,i)=>{const ty=catType(c),n=cnt(c);
+      return `<button type="button" class="s-row" data-dc="${i}"><span class="s-m"><b>${h(c.name)}</b><small>${h(CAT_TYPES[ty]||ty)} · ${c.scope==='staff'?'운영자·관리자만':'모두 열람'}${ty==='check'?` · 점검 항목 ${catItems(c).length}개`:ty==='form'?` · 양식 칸 ${(c.fields||[]).length}개`:''}</small></span><span class="s-n">${n}건</span><i class="s-chev"></i></button>`}).join('')}</div>
+    <button type="button" class="btn sm line" id="dcAdd" style="margin-top:10px"><i class="i i-plus"></i> 카테고리 추가</button>`;
+    $$('[data-dc]',box).forEach(x=>x.onclick=()=>edit(L[+x.dataset.dc],false));
+    $('#dcAdd',box).onclick=()=>edit({k:uid(),name:'',scope:'all'},true)};
+  const edit=(c,isNew)=>{const n=isNew?0:cnt(c),ty=catType(c);
+    openModal(isNew?'카테고리 추가':'카테고리 고치기',`<label class="f">이름</label><input class="inp" id="dcN" value="${h(c.name)}" placeholder="예) 현장 운영안">
+      <label class="f">유형 ${n?'<span class="muted">(기록이 있어 바꿀 수 없음)</span>':''}</label><select class="inp" id="dcT" ${n?'disabled':''}>${Object.entries(CAT_TYPES).map(([k,l])=>`<option value="${k}" ${ty===k?'selected':''}>${l}</option>`).join('')}</select>
+      <label class="f">열람</label><div class="seg" id="dcS" style="margin:0"><button type="button" data-s="all" class="${c.scope!=='staff'?'on':''}">모두 열람</button><button type="button" data-s="staff" class="${c.scope==='staff'?'on':''}">운영자·관리자만</button></div>
+      <div id="dcCfgW"></div>
+      <button class="btn" id="dcOk" style="width:100%;margin-top:16px">${isNew?'추가':'저장'}</button>
+      ${isNew?'':`<button class="btn line" id="dcDel" style="width:100%;margin-top:8px" ${n||L.length<2?'disabled':''}>${n?`삭제 (기록 ${n}건이 있어 지울 수 없음)`:L.length<2?'삭제 (하나는 남겨야 함)':'삭제'}</button>`}`,m=>{
+      let scope=c.scope==='staff'?'staff':'all';
+      $$('#dcS button',m).forEach(b=>b.onclick=()=>{scope=b.dataset.s;$$('#dcS button',m).forEach(x=>x.classList.toggle('on',x===b))});
+      const take=()=>{const name=$('#dcN',m).value.trim();if(!name){toast('카테고리 이름을 입력하세요');return false}c.name=name;c.scope=scope;if(!n)c.type=$('#dcT',m).value;return true};
+      const cfg=()=>{const t=$('#dcT',m).value;$('#dcCfgW',m).innerHTML=t==='check'||t==='form'?`<button type="button" class="btn sm line" id="dcCfg" style="margin-top:14px">${t==='check'?'점검 항목':'양식 칸'} 구성 ›</button>`:'';
+        const b=$('#dcCfg',m);if(b)b.onclick=()=>{if(!take())return;if(isNew)L.push(c);closeModal();catConfig(c,saveCats)}};
+      $('#dcT',m).onchange=cfg;cfg();
+      $('#dcOk',m).onclick=async()=>{if(!take())return;if(isNew)L.push(c);closeModal();await saveCats()};
+      const d=$('#dcDel',m);if(d)d.onclick=async()=>{if(!confirm(`「${c.name}」 카테고리를 지울까요?`))return;L=L.filter(x=>x!==c);closeModal();await saveCats()}})};
   const saveCats=async()=>{if(L.some(c=>!c.name.trim()))return toast('카테고리 이름을 입력하세요');
       L=L.map(c=>({k:c.k,name:c.name.trim(),scope:c.scope==='staff'?'staff':'all',type:catType(c),mode:c.mode==='week'?'week':'each',items:c.items||'',fields:c.fields||[]}));S.docCats=L;await saveSettings();
       if(SERVER){await queueShared();

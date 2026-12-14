@@ -152,41 +152,52 @@ function svPaperPrintDialog(){
 
 /* ---------- 설정 → 현장 기준 → 위험성평가 (set.forms) ---------- */
 {const f=R.settings;R.settings=(...a)=>{f(...a);const dc=$('#dcBox');if(!dc||!can('set.forms')||!docCats().some(c=>catType(c)==='risk'))return;
-  const card=document.createElement('div');card.className='card';card.dataset.sc='forms';card.id='rkSet';dc.closest('.card').after(card);bindRiskSettings(card)}}
+  const c=riskCfg(),n=t=>t.split('\n').filter(x=>x.trim()).length;
+  const fold=document.createElement('details');fold.className='card sfold';fold.dataset.sc='forms';fold.id='rkSet';
+  fold.innerHTML=`<summary><b>위험성평가</b><span>동 ${n(c.places)} · 위험요인 ${n(c.kinds)} · 설문 질문 ${c.q.length} · 언어 ${c.langs.length}</span></summary><div></div>`;
+  const anchor=$('#fmFold')||$('#hlBox').closest('.card');if($('#fmFold'))anchor.before(fold);else anchor.after(fold);bindRiskSettings($('div',fold))}}
 function bindRiskSettings(card){
   const c=riskCfg();let Q=c.q.map(q=>({...q,opts:(q.opts||[]).slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null})),langs=c.langs.slice(),TRS=JSON.parse(JSON.stringify(c.tr||{}));
   const types={one:'하나 고르기',multi:'여러 개 고르기',text:'글쓰기'};
   const draw=()=>{const ss=RISK.strings({q:Q}),miss=l=>ss.filter(s=>!RISK.tr({tr:TRS},l,s)).length;
-    card.innerHTML=`<b>위험성평가</b> <span class="small muted">— 순회 평가의 위험요인 빠른 선택, 근로자 설문 질문·언어·번역. 이미 연 설문은 바뀌지 않습니다.</span>
+    card.innerHTML=`<div class="small muted">이미 연 설문은 바뀌지 않습니다.</div>
      <label class="f">작업장 동 목록 (한 줄에 하나)</label><textarea class="inp" id="rsP" rows="4">${h(c.places)}</textarea>
      <label class="f">위험요인 빠른 선택 (한 줄에 하나)</label><textarea class="inp" id="rsK" rows="4">${h(c.kinds)}</textarea>
      <label class="f">설문 질문 <span class="muted">(업체·공종·이름·서명은 늘 맨 위·아래에 나옴)</span></label>
-     ${Q.map((q,i)=>{const prev=Q.slice(0,i).filter(p=>p.type!=='text'&&p.opts.length);return `<div style="padding:8px 0;border-top:1px solid var(--line)">
-       <div class="row" style="gap:6px;flex-wrap:nowrap"><input class="inp" data-qn="${i}" value="${h(q.no||'')}" placeholder="번호" style="width:56px;padding:6px"><input class="inp grow" data-qt="${i}" value="${h(q.t)}" style="min-width:0;padding:6px 8px"></div>
-       <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><select class="inp" data-qy="${i}" style="width:auto;padding:6px">${Object.entries(types).map(([k,l])=>`<option value="${k}" ${q.type===k?'selected':''}>${l}</option>`).join('')}</select>
-         <label class="small row" style="gap:4px"><input type="checkbox" data-qr="${i}" ${q.req?'checked':''}>꼭 답함</label>
-         <select class="inp" data-qi="${i}" style="width:auto;max-width:100%;padding:6px"><option value="">늘 보임</option>${prev.flatMap(p=>p.opts.map((o,j)=>`<option value="${h(p.id)}:${j}" ${q.if&&q.if.id===p.id&&q.if.v.includes(j)?'selected':''}>${h((p.no||'')+' 「'+o+'」 고르면 보임')}</option>`)).join('')}</select>
-         <span class="grow"></span><button type="button" class="btn sm line" data-qu="${i}" ${i?'':'disabled'}>▲</button><button type="button" class="btn sm line" data-qd="${i}" ${i<Q.length-1?'':'disabled'}>▼</button><button type="button" class="btn sm line" data-qx="${i}">삭제</button></div>
-       ${q.type==='text'?'':`<input class="inp" data-qo="${i}" value="${h(q.opts.join(' / '))}" placeholder="보기 (/ 로 나눔)" style="margin-top:6px;padding:6px 8px">`}</div>`}).join('')}
+     <div class="s-list">${Q.map((q,i)=>{const p=q.if&&Q.find(x=>x.id===q.if.id);const cond=p?` · ${h(p.no||'')} 「${h((p.opts||[])[q.if.v[0]]||'')}」일 때만`:'';
+       return `<button type="button" class="s-row" data-qe="${i}"><span class="s-m"><b>${q.no?h(q.no)+'. ':''}${h(q.t)}</b><small>${types[q.type]}${q.type==='text'?'':' · '+h(q.opts.join(' / '))}${q.req?' · 꼭 답함':''}${cond}</small></span><i class="s-chev"></i></button>`}).join('')}</div>
      <button type="button" class="btn sm line" id="rsQAdd" style="margin-top:6px"><i class="i i-plus"></i> 질문 추가</button>
      <label class="f">설문 언어 (처음에 켜져 있음)</label><div class="chips">${RISK.LANGS.map(([l,n])=>`<button type="button" class="chip${langs.includes(l)?' on':''}" data-sl="${l}" ${l==='ko'?'disabled':''}>${h(n)}</button>`).join('')}</div>
      <label class="f">번역 <span class="muted">(한국어 문장마다, 비면 한국어로 나옴)</span></label><div class="chips">${RISK.LANGS.slice(1).map(([l,n])=>{const m=miss(l);return `<button type="button" class="chip" data-tl="${l}">${h(n)}${m?` · <b style="color:var(--bad)">빈 칸 ${m}</b>`:''}</button>`}).join('')}</div>
      <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" id="rsReset">기본 질문으로</button><span class="grow"></span><button type="button" class="btn sm" id="rsSave">위험성평가 설정 저장</button></div>`;
-    const sync=()=>{$$('[data-qn]',card).forEach(x=>Q[+x.dataset.qn].no=x.value.trim());$$('[data-qt]',card).forEach(x=>Q[+x.dataset.qt].t=x.value.trim());
-      $$('[data-qo]',card).forEach(x=>Q[+x.dataset.qo].opts=x.value.split('/').map(s=>s.trim()).filter(Boolean));$$('[data-qr]',card).forEach(x=>Q[+x.dataset.qr].req=x.checked);
-      $$('[data-qi]',card).forEach(x=>{const [id,j]=x.value.split(':');Q[+x.dataset.qi].if=x.value?{id,v:[+j]}:null});c.kinds=$('#rsK',card).value;c.places=$('#rsP',card).value};
-    $$('[data-qy]',card).forEach(x=>x.onchange=()=>{sync();const q=Q[+x.dataset.qy];q.type=x.value;if(q.type==='text')q.opts=[];else if(!q.opts.length)q.opts=['예','아니오'];draw()});
-    $$('[data-qu]',card).forEach(x=>x.onclick=()=>{sync();const i=+x.dataset.qu;[Q[i-1],Q[i]]=[Q[i],Q[i-1]];draw()});
-    $$('[data-qd]',card).forEach(x=>x.onclick=()=>{sync();const i=+x.dataset.qd;[Q[i+1],Q[i]]=[Q[i],Q[i+1]];draw()});
-    $$('[data-qx]',card).forEach(x=>x.onclick=()=>{sync();const id=Q[+x.dataset.qx].id;Q.splice(+x.dataset.qx,1);Q.forEach(q=>{if(q.if&&q.if.id===id)q.if=null});draw()});
-    $$('[data-qo],[data-qt]',card).forEach(x=>x.onchange=()=>{sync();draw()});
-    $('#rsQAdd',card).onclick=()=>{sync();Q.push({id:'q'+uid().slice(0,6),no:String(Q.filter(q=>q.no).length+1),t:'새 질문',type:'one',opts:['예','보통','아니오'],req:false,if:null});draw()};
+    const sync=()=>{c.kinds=$('#rsK',card).value;c.places=$('#rsP',card).value};
+    $$('[data-qe]',card).forEach(x=>x.onclick=()=>{sync();qDialog(+x.dataset.qe)});
+    $('#rsQAdd',card).onclick=()=>{sync();qDialog(Q.length,true)};
     $$('[data-sl]',card).forEach(x=>x.onclick=()=>{const l=x.dataset.sl;langs=langs.includes(l)?langs.filter(y=>y!==l):[...langs,l];x.classList.toggle('on')});
     $$('[data-tl]',card).forEach(x=>x.onclick=()=>{sync();trDialog(x.dataset.tl)});
     $('#rsReset',card).onclick=()=>{if(!confirm('설문 질문을 기본으로 되돌릴까요? (번역 고친 것은 남음)'))return;Q=RISK.Q.map(q=>({...q,opts:q.opts.slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null}));draw()};
     $('#rsSave',card).onclick=async()=>{sync();if(Q.some(q=>!q.t||(q.type!=='text'&&q.opts.length<2)))return toast('질문 내용과 보기(2개 이상)를 넣으세요');
       S.risk={kinds:c.kinds.trim(),places:c.places.trim(),langs,q:Q.map(q=>({id:q.id,no:q.no||'',t:q.t,type:q.type,opts:q.type==='text'?[]:q.opts,req:!!q.req,...(q.if?{if:q.if}:{})})),tr:TRS};
       await saveSettings();if(SERVER)await queueShared();toast('위험성평가 설정을 저장했습니다')}};
+  /* 질문 하나 고치기: 번호·내용·답 방식·보기·꼭 답함·보이는 조건, 위/아래로, 삭제. 창 확인 뒤 [위험성평가 설정 저장]으로 저장 */
+  const qDialog=(i,isNew)=>{const q=isNew?{id:'q'+uid().slice(0,6),no:String(Q.filter(x=>x.no).length+1),t:'',type:'one',opts:['예','보통','아니오'],req:false,if:null}:Q[i],prev=(isNew?Q:Q.slice(0,i)).filter(p=>p.type!=='text'&&p.opts.length);
+    openModal(isNew?'질문 추가':'질문 고치기',`<div class="grid" style="grid-template-columns:72px 1fr;gap:8px"><div><label class="f">번호</label><input class="inp" id="qdN" value="${h(q.no||'')}"></div><div><label class="f">질문</label><input class="inp" id="qdT" value="${h(q.t)}" placeholder="예) 내 작업의 위험을 알고 있다"></div></div>
+      <label class="f">답 방식</label><div class="seg" id="qdY" style="margin:0">${Object.entries(types).map(([k,l])=>`<button type="button" data-y="${k}" class="${q.type===k?'on':''}">${l}</button>`).join('')}</div>
+      <div id="qdOW"><label class="f">보기 <span class="muted">(/ 로 나눔)</span></label><input class="inp" id="qdO" value="${h(q.opts.join(' / '))}" placeholder="예 / 보통 / 아니오"></div>
+      <label class="row" style="gap:8px;margin-top:14px"><input type="checkbox" id="qdR" ${q.req?'checked':''}> 꼭 답해야 함</label>
+      <label class="f">보이는 조건</label><select class="inp" id="qdI"><option value="">늘 보임</option>${prev.flatMap(p=>p.opts.map((o,j)=>`<option value="${h(p.id)}:${j}" ${q.if&&q.if.id===p.id&&q.if.v.includes(j)?'selected':''}>${h((p.no||'')+' 「'+o+'」 고르면 보임')}</option>`)).join('')}</select>
+      <button class="btn" id="qdOk" style="width:100%;margin-top:16px">확인</button>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px"><button class="btn line" id="qdU" ${i&&!isNew?'':'disabled'}>위로</button><button class="btn line" id="qdD" ${!isNew&&i<Q.length-1?'':'disabled'}>아래로</button><button class="btn line" id="qdX">${isNew?'취소':'삭제'}</button></div>`,m=>{
+      let type=q.type;const ow=()=>{$('#qdOW',m).hidden=type==='text'};ow();
+      $$('#qdY button',m).forEach(b=>b.onclick=()=>{type=b.dataset.y;$$('#qdY button',m).forEach(x=>x.classList.toggle('on',x===b));if(type!=='text'&&!$('#qdO',m).value.trim())$('#qdO',m).value='예 / 아니오';ow()});
+      const take=()=>{const t=$('#qdT',m).value.trim(),opts=$('#qdO',m).value.split('/').map(s=>s.trim()).filter(Boolean);
+        if(!t){toast('질문 내용을 넣으세요');return false}if(type!=='text'&&opts.length<2){toast('보기를 2개 이상 넣으세요');return false}
+        const iv=$('#qdI',m).value,[id,j]=iv.split(':');Object.assign(q,{no:$('#qdN',m).value.trim(),t,type,opts:type==='text'?[]:opts,req:$('#qdR',m).checked,if:iv?{id,v:[+j]}:null});return true};
+      const move=d=>{if(!take())return;[Q[i],Q[i+d]]=[Q[i+d],Q[i]];/* 앞 질문 조건이 뒤로 가면 풀림 */Q.forEach((x,k)=>{if(x.if&&Q.findIndex(p=>p.id===x.if.id)>k)x.if=null});closeModal();draw()};
+      $('#qdOk',m).onclick=()=>{if(!take())return;if(isNew)Q.push(q);closeModal();draw()};
+      $('#qdU',m).onclick=()=>move(-1);$('#qdD',m).onclick=()=>move(1);
+      $('#qdX',m).onclick=()=>{if(isNew)return closeModal();if(!confirm('이 질문을 뺄까요?'))return;Q.splice(i,1);Q.forEach(x=>{if(x.if&&x.if.id===q.id)x.if=null});closeModal();draw()};
+      if(isNew)setTimeout(()=>$('#qdT',m).focus(),50)})};
   /* 한 언어의 번역 고치기: 한국어 문장 → 번역 칸. 기본 번역과 같으면 저장 안 함 */
   const trDialog=l=>{const ss=RISK.strings({q:Q});
     openModal(`번역 — ${LANG_NAME[l]}`,`<div class="small muted">한국어 문장마다 번역을 고칠 수 있습니다. [빈 칸 자동 번역]은 Cloudflare 번역(AI)이라 틀릴 수 있으니 그 나라 근로자에게 확인받으세요.</div>

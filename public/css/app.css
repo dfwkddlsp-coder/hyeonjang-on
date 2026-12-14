@@ -694,3 +694,21 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .hl-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;color:var(--sub)}
 @media (prefers-reduced-motion:reduce){.hl-board.dragging .hl-t:not(.drag){animation:none}}
 .hl-foot .btn{white-space:nowrap;flex:none}
+/* 설정 카드 머리줄(제목 + 짧은 설명)과 접는 카드 */
+.s-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}.s-hd b{font-size:16px;font-weight:800}.s-hd span{font-size:13px;color:var(--sub)}
+.sfold{padding-top:0;padding-bottom:0}
+.sfold>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:16px 0;cursor:pointer}
+.sfold>summary::-webkit-details-marker{display:none}
+.sfold>summary b{font-size:16px;font-weight:800;flex:none}.sfold>summary span{font-size:13px;color:var(--sub);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfold>summary::after{content:'';flex:none;align-self:center;width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg);margin:0 4px 4px;transition:transform .15s}
+.sfold[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
+.sfold[open]{padding-bottom:16px}
+/* 설정 한 줄 목록 (카테고리·설문 질문): 누르면 고치는 창 */
+.s-list{display:flex;flex-direction:column}
+.s-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.s-list>.s-row:first-child{border-top:0}
+.s-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.s-m b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-m small{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-n{flex:none;font-size:13px;color:var(--sub)}
+.s-chev{flex:none;width:7px;height:7px;border-right:2px solid var(--sub);border-top:2px solid var(--sub);transform:rotate(45deg);margin-right:4px}
