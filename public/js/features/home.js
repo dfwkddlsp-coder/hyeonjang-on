@@ -22,7 +22,7 @@ R.home=()=>{
    ${tile(4,'workers','근로자','worker register','people',null,`등록 <b>${W.length}</b>명<br>업체 <b>${new Set(W.map(w=>w.company)).size}</b>곳`)}
    ${tile(5,'equip','장비','equipment register','machines',expE.length,`등록 <b>${E.length}</b>대<br>서류 만료·임박 <b>${expE.length}</b>`)}
    ${vulnVisible()?tile(6,'vuln','취약근로자','vulnerable workers','health care',vuNo.length,`관리 <b>${vuAct.length}</b>명 · 고혈압 <b>${vuAct.filter(p=>vulnTags(p).includes('고혈압')).length}</b><br>사후상담 미실시 <b>${vuNo.length}</b>`):tile(6,'vuln','취약근로자','vulnerable workers','health care',null,`건강정보 보호를 위해<br><b>운영자·관리자만</b> 열람`)}
-   ${docCats().filter(catVisible).map((c,i)=>{const ty=catType(c);const pl=ty==='pdf'?plansSorted(c.k):recsOf(c.k);return tile(7+i,'plans',h(c.name),'documents',ty,null,pl.length?`등록 <b>${pl.length}</b>건<br>${ty==='pdf'?h(pl[0].title):'최근 '+h(pl[0].date||weekLabel(pl[0].week))}`:`${CAT_TYPES[ty]}<br>등록된 기록 없음`).replace('data-go="plans"',`data-go="plans" data-arg="${h(c.k)}" data-hl="d_${h(c.k)}"`)}).join('')}
+   ${docCats().filter(catVisible).map((c,i)=>{const ty=catType(c);const pl=ty==='pdf'?plansSorted(c.k):ty==='risk'?riskOf(c.k):recsOf(c.k);return tile(7+i,'plans',h(c.name),'documents',ty,null,pl.length?`등록 <b>${pl.length}</b>건<br>${ty==='pdf'?h(pl[0].title):'최근 '+h(pl[0].date||weekLabel(pl[0].week))}`:`${CAT_TYPES[ty]}<br>등록된 기록 없음`).replace('data-go="plans"',`data-go="plans" data-arg="${h(c.k)}" data-hl="d_${h(c.k)}"`)}).join('')}
   </div>
   ${noNotice.length?`<div class="hm-sec"><h2>통지서 미작성</h2><span>alcohol notice</span></div><div class="card list">${noNotice.map(alcItem).join('')}</div>`:''}
   ${pend.length?`<div class="hm-sec"><h2>재측정 대기</h2><span>retest</span></div><div class="card list">${pend.map(alcItem).join('')}</div>`:''}

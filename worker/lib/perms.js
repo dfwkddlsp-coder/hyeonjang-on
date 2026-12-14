@@ -30,6 +30,9 @@ export const PERMS = [
   ['sched.add', '일정표', '일정 추가·수정', [M, U], '엑셀로 넣기는 파일 권한(대장 엑셀 올리기)도 필요'],
   ['records.view', '카테고리 기록', '문서함·사진대지·점검표 보기·작성', [M, U]],
   ['records.staff', '카테고리 기록', '"운영자·관리자만" 항목 보기·작성', [M]],
+  ['risk.view', '위험성평가', '보기 (순회 평가·설문 결과)', [M, U], '설문 응답자 이름·서명도 봄'],
+  ['risk.add', '위험성평가', '순회 평가 작성·조치', [M]],
+  ['risk.survey', '위험성평가', '설문 열기·마감·결과 정리', [M], '로그인 없는 설문 QR을 띄움'],
   ['file.excel', '파일', '대장 엑셀 올리기', [M]],
   ['file.pdf', '파일', 'PDF 문서 올리기·순서 바꾸기', [M]],
   ['print', '출력', '확인서·점검표·사진대지 출력', [M, U]],
@@ -57,7 +60,7 @@ export const PERM_KEYS = new Set(PERMS.map((p) => p[0]));
 /** 공유 설정의 어느 칸을 바꾸려면 어떤 권한이 필요한가 (settings/shared 쓰기 검사) */
 export const SETTING_GROUPS = {
   'set.site': ['site', 'periodMonths', 'vtypes', 'levels', 'alcMode', 'alc', 'alcMsg', 'vulnAge', 'dash', 'bp', 'schedPm'],
-  'set.forms': ['docCats', 'forms', 'homeLayout'],
+  'set.forms': ['docCats', 'forms', 'homeLayout', 'risk'],
   'set.eqform': ['eqItems', 'eqCheckItems', 'eqForms', 'eqExclude'],
   'set.excel': ['colAlias'],
   'set.guide': ['guide'],

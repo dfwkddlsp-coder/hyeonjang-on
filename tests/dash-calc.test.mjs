@@ -73,3 +73,32 @@ test('관리자: 대장에 없고 이름이 사용자·운영자 계정과 같�
   const s0 = C.stats(rows, W, CFG, NOW);
   assert.deepEqual([s0.staff, s0.ext], [0, 2]);
 });
+
+test('작업허가: 오늘 걸린 건만, 승인요청 먼저 → 시작 순, 허가기간 글', () => {
+  const L = [
+    { st: 'ok', from: '2026-12-03 08:00', to: '2026-12-03 17:00' },
+    { st: 'req', from: '2026-12-03 09:00', to: '2026-12-03 12:00' },
+    { st: 'req', from: '2026-12-01', to: '2026-12-05' },
+    { st: 'ok', from: '2026-12-02 08:00' },            // to 없음 → 그날 하루
+    { st: 'req', from: '2026-12-04 08:00', to: '2026-12-04 17:00' },
+  ];
+  const { on, nq } = C.permitsOn(L, '2026-12-03');
+  assert.deepEqual([...on.map((p) => p.from)], ['2026-12-01', '2026-12-03 09:00', '2026-12-03 08:00']);
+  assert.equal(nq, 2);
+  assert.equal(C.permitsOn(null, '2026-12-03').on.length, 0);
+  assert.equal(C.permitPeriod(L[0]), '12.03 08:00~17:00');
+  assert.equal(C.permitPeriod(L[2]), '12.01~12.05');
+});
+
+test('이번 달 일정: 월요일 시작 주차, 일요일 글은 그 주 테마, 마지막 주 다음 달 일요일 테마 포함', () => {
+  const it = [['2026-11-30', '전 달'], ['2026-12-01', '교육'], ['2026-12-01', '점검'], ['2026-12-06', '1주 테마'], ['2026-12-10', '회의'],
+    ['2026-12-13', '2주 테마'], ['2026-12-31', '종무'], ['2027-01-03', '5주 테마'], ['2027-01-10', '다음']].map(([date, title]) => ({ date, title }));
+  const r = C.monthWeeks('2026-12-10', it);
+  assert.deepEqual([r.td, r.tw], [10, 2]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.weeks)), [
+    { w: 1, theme: ['1주 테마'], days: [{ d: 1, items: ['교육', '점검'] }] },
+    { w: 2, theme: ['2주 테마'], days: [{ d: 10, items: ['회의'] }] },
+    { w: 5, theme: ['5주 테마'], days: [{ d: 31, items: ['종무'] }] },
+  ]);
+  assert.equal(C.monthWeeks('2026-11-03', []).weeks.length, 0);
+});

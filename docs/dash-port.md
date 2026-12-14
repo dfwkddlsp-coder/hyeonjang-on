@@ -1,7 +1,7 @@
 # 일일 안전현황 · J-ONE 연동 — 새 코드로 옮기기
 
 이 기능을 다른 코드(예: `Documents/hyeonjang-on-app`)나 새 대화에서 다시 시작할 때 보는 문서.
-2026-12-03 기준 (앱 2026.12.03-1).
+2026-12-14 기준 (앱 2026.12.14-1).
 
 ## 1. 구조 한눈에
 
@@ -49,9 +49,9 @@ Cloudflare 서버에서 J-ONE으로 바로 접속하면 403으로 막힌다. 그
 - J-ONE 조회: `POST https://next.mykosha.com/wtlb/rtrvCmgTime/selectMain.do`
   - 보내는 값: `{wdmScAll:{COMPANY_ID, PROJ_CODE, PROJ_NAME, PROJ_DEPT_NO, PROJ_DEPT_NM, PC_CD:'P', LAZY_IDX:1, LAZY_LTH:1000, WORK_BEG_DATE:'YYYYMMDD', WORK_END_DATE, MOBILE_PL_AUTH_STS:'ALL', NACDNT_TF:'ALL', DLY_WK_TF:'ALL', …}}`
   - 받는 값: `wdlMain[]`의 `WK_NAME`, `BD`, `COOP_COMPANY_NAME`, `ATTEND_TIME`, `LO_TIME`. 연락처(`MOBILE_NO`)는 PC에서 버린다.
-- push 본문: `{date:'YYYY-MM-DD', rows:[{n,b,co,t,o}]}`. 날짜는 7일 전부터 내일까지만 받는다. 실패는 `{err}`로 보낸다.
+- push 본문 세 가지 (routes/dash.js 의 pushDay · pushPermits · pushErr): `{date:'YYYY-MM-DD', rows:[{n,b,co,t,o}]}` (7일 전 ~ 내일만), `{permits:[{st,sn,from,to,co,target,place,work}]}` (작업허가, 통째로 바꿈), 실패는 `{err}`.
 - 저장: `jone/YYYY-MM-DD` → `{at, rows}`는 14일 지나면 지운다. `jone/status` → `{at, ok, err, n, date, tried}`. `jone/key` → `{h: sha256, at, last}`.
-- `/api/dash` 응답: `{date, at, rows, status:{ok, at, tried, err, pc}}`.
+- `/api/dash` 응답: `{date, at, rows, staff 사용자·운영자 이름, status:{ok, at, tried, err, pc}, permits?, permitsAt?}`. 저장 `jone/permits` → `{at, list}`.
 
 ## 4. 여러 현장 서비스로 옮길 때 (hyeonjang-on-app)
 
@@ -68,7 +68,7 @@ Cloudflare 서버에서 J-ONE으로 바로 접속하면 403으로 막힌다. 그
 
 ## 6. 시험
 
-- `npm run test:dash`: 맞추기와 집계(생년월일 세기, 만 나이, 동명이인, 시간대, 평균 출근)
+- `npm run test:dash`: 맞추기와 집계(생년월일 세기, 만 나이, 동명이인, 시간대, 평균 출근, 관리자), 작업허가 고르기, 월 일정 주차
 - `npm test`: API와 권한. 로컬 `npm run dev`에서 운영자 계정으로 돌린다.
 - `npm run check`: 파일 등록과 문법
 

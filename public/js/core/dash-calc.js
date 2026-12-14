@@ -1,5 +1,6 @@
 // 현장ON — 일일 안전현황 계산 (화면·저장소를 모르는 순수 함수, tests/dash-calc.test.mjs 로 시험)
-// 들어오는 것: J-ONE 출입 행 [{n 성명, b 생년월일, co 협력사, t 출근, o 퇴근}], 근로자 대장 W, 기준 cfg {elder, vuln, kw}
+// 들어오는 것: J-ONE 출입 행 [{n 성명, b 생년월일, co 협력사, t 출근, o 퇴근}], 근로자 대장 W, 기준 cfg {elder, vuln, kw, staff},
+//             J-ONE 작업허가 목록, 이번 달 일정
 // 쓰는 공용 함수: norm, pad (core/util.js)
 'use strict';
 const DASH_CALC=(()=>{
@@ -60,5 +61,29 @@ const DASH_CALC=(()=>{
       find:find.size,foreign:fr.length,nat,band,co,cos:Object.keys(co).length,arr,
       avgIn:ts.length?hm(ts.reduce((a,b)=>a+b,0)/ts.length):'-',firstIn:ts.length?hm(Math.min(...ts)):'-'}}
 
-  return {birth,age,yes,isForeign,people,stats,hm,ARR};
+  /* 작업허가: 오늘(t)이 허가기간에 걸리는 건만, 승인요청 먼저 → 시작 시각 순. nq = 승인요청 수
+     p = {st 'req'|'ok', from, to 'YYYY-MM-DD HH:MM'} (to 없으면 from 하루) */
+  const day=v=>String(v||'').slice(0,10),hmOf=v=>String(v||'').slice(11,16),md=v=>day(v).slice(5).replace('-','.');
+  function permitsOn(list,t){
+    const on=(list||[]).filter(p=>day(p.from)<=t&&t<=day(p.to||p.from))
+      .sort((a,b)=>(a.st==='ok')-(b.st==='ok')||String(a.from).localeCompare(String(b.from)));
+    return {on,nq:on.filter(p=>p.st!=='ok').length}}
+  /* 허가기간 글: 하루면 '12.04 08:00~17:00', 여러 날이면 '12.04~12.06' */
+  function permitPeriod(p){const a=p.from,b=p.to||p.from;
+    return day(a)===day(b)?`${md(a)} ${hmOf(a)}${hmOf(b)?'~'+hmOf(b):''}`:`${md(a)}~${md(b)}`}
+  /* 이번 달 일정을 주차(월요일 시작)로 묶음. items=[{date,title}] (당직 빼고 정렬된 것)
+     일요일 글은 그 주 테마, 마지막 주가 다음 달 일요일에 끝나면 그 일요일 테마도 가져옴.
+     → {weeks:[{w, theme:[글], days:[{d, items:[글]}]}], tw 오늘 주차, td 오늘 날짜} */
+  function monthWeeks(t,items){
+    const y=+t.slice(0,4),m=+t.slice(5,7),ym=t.slice(0,7),lead=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate();
+    const tail=(7-(lead+last)%7)%7,s1=new Date(y,m-1,last+tail),sunN=`${s1.getFullYear()}-${pad(s1.getMonth()+1)}-${pad(s1.getDate())}`;
+    const wkOf=d=>Math.floor((lead+d-1)/7)+1,wk={};
+    (items||[]).forEach(x=>{const inM=x.date.slice(0,7)===ym;if(!inM&&!(tail&&x.date===sunN))return;
+      const d=inM?+x.date.slice(8,10):last+tail,o=wk[wkOf(d)]||(wk[wkOf(d)]={theme:[],days:{}});
+      if(new Date(x.date+'T00:00').getDay()===0)o.theme.push(x.title);else(o.days[d]||(o.days[d]=[])).push(x.title)});
+    const td=+t.slice(8,10),num=(a,b)=>a-b;
+    return {td,tw:wkOf(td),weeks:Object.keys(wk).map(Number).sort(num).map(w=>({w,theme:wk[w].theme,
+      days:Object.keys(wk[w].days).map(Number).sort(num).map(d=>({d,items:wk[w].days[d]}))}))}}
+
+  return {birth,age,yes,isForeign,people,stats,hm,ARR,permitsOn,permitPeriod,monthWeeks};
 })();

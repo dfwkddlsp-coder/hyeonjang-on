@@ -23,6 +23,7 @@ export async function jonePut(env, id, data) {
     ON CONFLICT(store,id) DO UPDATE SET data=excluded.data, deleted=0, updated_at=excluded.updated_at`).bind(STORE, id, JSON.stringify(data), t).run();
 }
 export const joneGet = async (env, id) => parse((await env.DB.prepare('SELECT data FROM docs WHERE store=? AND id=?').bind(STORE, id).first() || {}).data);
+export const joneDel = (env, id) => env.DB.prepare('DELETE FROM docs WHERE store=? AND id=?').bind(STORE, id).run();
 export const jonePrune = (env) =>
   env.DB.prepare('DELETE FROM docs WHERE store=? AND id LIKE ? AND id<?').bind(STORE, '20%', kstDate(Date.now(), -KEEP_DAYS)).run();
 

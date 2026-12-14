@@ -4,6 +4,7 @@ R.plans=(cat)=>{
   if(typeof cat==='string'){R.plans.cat=cat;R.plans.sorting=false}
   const C=docCats().find(x=>x.k===R.plans.cat)||docCats()[0];R.plans.cat=C.k;
   if(!catVisible(C)){V$().innerHTML=`<h1>${h(C.name)}</h1><div class="card empty">운영자·관리자만 볼 수 있는 항목입니다.</div>`;return}
+  if(catType(C)==='risk')return R.risk(C);
   if(catType(C)!=='pdf')return R.recs(C);
   const pl=plansSorted(C.k);
   V$().innerHTML=`<h1>${h(C.name)}</h1>${C.scope==='staff'?'<div class="small muted" style="margin:-6px 0 10px">공개 범위: 운영자·관리자만</div>':''}

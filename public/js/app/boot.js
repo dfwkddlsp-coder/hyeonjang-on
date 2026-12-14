@@ -1,7 +1,7 @@
 // 현장ON — startup
 'use strict';
 /* ---------- boot ---------- */
-async function loadAll(){[W,E,V,A,VU,EC,PL,RC,SC]=await Promise.all(STORE_NAMES.map(s=>DB.all(s)))}
+async function loadAll(){[W,E,V,A,VU,EC,PL,RC,SC,RK,SV,SR]=await Promise.all(STORE_NAMES.map(s=>DB.all(s)))}
 
 (async()=>{
   try{await DB.open()}catch(e){V$().innerHTML='<div class="card">이 브라우저에서 저장소를 열 수 없습니다. 시크릿 모드가 아닌 일반 창에서 열어주세요.</div>';return}

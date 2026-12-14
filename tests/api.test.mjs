@@ -391,6 +391,42 @@ await test('PDF upload: manager and operator only, real PDFs only, staff files h
   assert.equal((await A('docs/delete', { store: 'plans', id })).s, 200);
   assert.equal((await M(`file/${up.j.id}`)).s, 404, 'file removed with its entry');
 });
+await test('위험성평가: 순회 평가는 관리자·운영자, 사용자는 보기만, 운전원은 못 봄; 설문은 로그인 없이 내고 같은 폰은 한 번, 마감 뒤엔 못 냄', async () => {
+  const rid = 'rk' + tag, sid = 'sv' + tag + 'abcdefghijklmnopqrstuvwxyz';
+  const ev = { cat: 'rk', date: '2026-12-14', place: '시험동', company: '시험건설', people: ['가'], photos: [], signName: '가', sign: '', hz: [{ kind: '추락', p: 3, s: 3, fix: '난간' }] };
+  assert.equal((await U('docs', { docs: [{ store: 'risk', id: rid + 'u', data: ev }] })).s, 403, 'user cannot write 순회 평가');
+  assert.equal((await M('docs', { docs: [{ store: 'risk', id: rid, data: ev }] })).s, 200, 'manager writes');
+  cleanup.push(() => A('docs/delete', { store: 'risk', id: rid }));
+  assert.ok((await syncAll(U)).j.docs.some((d) => d.store === 'risk' && d.id === rid), 'user sees it');
+  assert.ok(!(await syncAll(D)).j.docs.some((d) => d.store === 'risk'), 'driver does not');
+  const q = [{ id: 'q1', no: '1', t: '알고 있다', type: 'one', opts: ['예', '아니오'], req: true }, { id: 'q2', t: '의견', type: 'text', opts: [], req: false }];
+  const sv = { cat: 'rk', title: '시험 설문', at: Date.now(), exp: Date.now() + 600e3, closed: false, langs: ['ko', 'vi'], form: { q, tr: { vi: { '알고 있다': 'Biết' } } }, cos: { 시험건설: ['형틀'] } };
+  assert.equal((await U('docs', { docs: [{ store: 'survey', id: sid, data: sv }] })).s, 403, 'user cannot open a survey');
+  assert.equal((await M('docs', { docs: [{ store: 'survey', id: sid, data: sv }] })).s, 200, 'manager opens a survey');
+  cleanup.push(() => A('docs/delete', { store: 'survey', id: sid }));
+  const P = client();
+  const f = await P('survey/open/' + sid);
+  assert.equal(f.s, 200); assert.equal(f.j.form.tr.vi['알고 있다'], 'Biết'); assert.deepEqual(f.j.cos, { 시험건설: ['형틀'] });
+  const sign = 'data:image/png;base64,' + 'iVBORw0KGgoA' + 'A'.repeat(400);
+  const ans = { dev: 'd' + tag + 'xxxxxxxxxxxxxxxx', lang: 'vi', company: '시험건설', job: '형틀', name: 'NGUYEN', sign, agree: true, ans: { q1: 0, q2: 'nguy hiểm' } };
+  assert.equal((await P('survey/open/' + sid, { ...ans, sign: '' })).j.code, 'sign', 'signature required');
+  assert.equal((await P('survey/open/' + sid, { ...ans, agree: false })).j.code, 'agree', 'consent required');
+  assert.equal((await P('survey/open/' + sid, { ...ans, ans: { q2: 'x' } })).j.code, 'need', 'required question');
+  assert.equal((await P('survey/open/' + sid, ans)).s, 200, 'worker submits without login');
+  assert.equal((await P('survey/open/' + sid, ans)).j.code, 'dup', 'same phone once');
+  assert.equal((await M('survey/' + sid + '/count')).j.n, 1);
+  assert.equal((await D('survey/' + sid + '/count')).s, 403, 'driver cannot count');
+  const r = (await syncAll(U)).j.docs.find((d) => d.store === 'survresp' && d.data && d.data.sid === sid);
+  assert.ok(r && /^\/api\/blob\//.test(r.data.sign), 'signature stored as a blob');
+  assert.equal(r.data.ans.q2, 'nguy hiểm');
+  assert.equal((await M('docs', { docs: [{ store: 'survey', id: sid, data: { ...sv, closed: true } }] })).s, 200);
+  assert.equal((await P('survey/open/' + sid)).j.code, 'closed');
+  assert.equal((await P('survey/open/' + sid, { ...ans, dev: 'e' + tag + 'yyyyyyyyyyyyyyyy' })).j.code, 'closed', 'closed survey takes no answers');
+  assert.equal((await U('docs/delete', { store: 'survey', id: sid })).s, 403, 'user cannot delete the survey');
+  assert.equal((await M('docs/delete', { store: 'survey', id: sid })).s, 200, 'opener deletes; answers go with it');
+  assert.ok(!(await syncAll(U)).j.docs.some((d) => d.store === 'survresp' && !d.deleted && d.data && d.data.sid === sid));
+});
+
 await test('backups: create, list, download without password hashes', async () => {
   const c = await A('admin/backups', {});
   assert.equal(c.s, 200);

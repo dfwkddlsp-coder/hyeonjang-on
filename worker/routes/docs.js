@@ -156,6 +156,10 @@ async function remove({ req, env }) {
   }
   let t = await stampBase(env);
   const stmts = [env.DB.prepare('UPDATE docs SET deleted=1, data=\'{}\', updated_at=?, updated_by=? WHERE store=? AND id=?').bind(t, u.id, b.store, b.id)];
+  if (b.store === 'survey') { // 설문을 지우면 그 응답도
+    const rs = (await env.DB.prepare("SELECT id FROM docs WHERE store='survresp' AND deleted=0 AND json_extract(data,'$.sid')=?").bind(b.id).all()).results;
+    for (const c of rs) stmts.push(env.DB.prepare("UPDATE docs SET deleted=1, data='{}', updated_at=?, updated_by=? WHERE store='survresp' AND id=?").bind(++t, u.id, c.id));
+  }
   if (b.store === 'equipment') { // 그 장비의 점검표·사진 기록도 (기록마다 다른 시각 → 동기화 페이지가 나뉘어도 빠지지 않음)
     const ck = (await env.DB.prepare("SELECT id FROM docs WHERE store='eqchecks' AND deleted=0 AND json_extract(data,'$.equipId')=?").bind(b.id).all()).results;
     for (const c of ck) stmts.push(env.DB.prepare("UPDATE docs SET deleted=1, data='{}', updated_at=?, updated_by=? WHERE store='eqchecks' AND id=?").bind(++t, u.id, c.id));

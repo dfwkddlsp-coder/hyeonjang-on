@@ -6,7 +6,7 @@
 //   lib/session.js  login cookie, current user
 //   lib/policy.js   roles and every permission rule
 //   lib/storage.js  photo extraction, change stamps, backups
-//   routes/*.js     [method, path | RegExp, handler] tables (guide.js: 안내 봇 AI, 운영자에게 의견)
+//   routes/*.js     [method, path | RegExp, handler] tables (guide.js: 안내 봇 AI, 운영자에게 의견; survey.js: 위험성평가 설문 — 로그인 없는 QR 응답)
 import { HttpError, fail, json } from './lib/http.js';
 import { runBackup } from './lib/storage.js';
 import auth from './routes/auth.js';
@@ -21,8 +21,9 @@ import join from './routes/join.js';
 import perms from './routes/perms.js';
 import calfeed from './routes/calfeed.js';
 import dash from './routes/dash.js';
+import survey from './routes/survey.js';
 
-const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash];
+const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash, ...survey];
 
 function match(method, path) {
   for (const [m, p, handler] of ROUTES) {

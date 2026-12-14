@@ -1,7 +1,7 @@
 // 현장ON — 일일 안전현황 화면 (R.dash, 홈 맨 위). 나눈 파일:
 //   core/dash-calc.js   출입 기록 ↔ 대장 맞추기·집계 (순수 함수, 시험 있음)
 //   features/dash-ui.js 막대·도넛·줄 같은 그리기 부품
-//   features/dash.js    (여기) 상태·불러오기·판 배치·누름 처리
+//   features/dash.js    (여기) 상태·불러오기·카드(dashCard*)·판 배치·누름 처리
 //   features/jone-key.js 설정 → 데이터·백업의 J-ONE 전송 키 카드
 // 출입 기록: 사무실 PC(tools/jone-pc) → POST /api/jone/push → GET /api/dash (worker/routes/dash.js)
 'use strict';
@@ -81,62 +81,81 @@ function dashSafety(t){
   return `<div class="ds-rows">${rows}</div>
      <div class="ds-sch"><div class="ds-schh">${dsLink('schedule','일정표')}<span>${Number(t.slice(5,7))}월</span></div>${dashMonth(t)}</div>`}
 
-/* 이번 달 일정표: 주차(월요일 시작)마다 그 주를 닫는 일요일 글은 그 주 중점 테마(맨 위), 나머지 날은 번호 목록. 당직은 뺌 */
+/* 이번 달 일정표: 주차(월요일 시작)마다 그 주를 닫는 일요일 글은 그 주 중점 테마(맨 위), 나머지 날은 번호 목록. 당직은 뺌
+   (주차 나누기는 DASH_CALC.monthWeeks) */
 function dashMonth(t){
-  const ym=t.slice(0,7),y=+ym.slice(0,4),m=+ym.slice(5,7),lead=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate();
-  /* 마지막 주가 다음 달 일요일에 끝나면 그 일요일 테마도 가져옴 */
-  const tail=(7-(lead+last)%7)%7,s1=new Date(y,m-1,last+tail),sunN=`${s1.getFullYear()}-${String(s1.getMonth()+1).padStart(2,'0')}-${String(s1.getDate()).padStart(2,'0')}`;
-  const items=scDated().filter(x=>(x.date.slice(0,7)===ym||(tail&&x.date===sunN))&&!scIsDuty(x)).sort(scSort);
-  const wk={};items.forEach(x=>{const d=x.date.slice(0,7)===ym?+x.date.slice(8,10):last+tail,w=Math.floor((lead+d-1)/7)+1,sun=new Date(x.date+'T00:00').getDay()===0;
-    const o=wk[w]||(wk[w]={theme:[],days:{}});if(sun)o.theme.push(x.title);else(o.days[d]||(o.days[d]=[])).push(x.title)});
-  const td=+t.slice(8,10),tw=Math.floor((lead+td-1)/7)+1;
-  const ws=Object.keys(wk).map(Number).sort((a,b)=>a-b);
-  if(!ws.length)return '<p class="ds-empty">이번 달 일정 없음</p>';
-  return `<div class="ds-schl" id="dsSch">${ws.map(w=>{const o=wk[w];
-    return `<div class="ds-wk${w<tw?' past':''}"${w===tw?' data-cur':''}><p class="ds-wkt"><b>${w}주차</b>${o.theme.length?` ${h(o.theme.join(' · '))}`:''}</p>
-      ${Object.keys(o.days).map(Number).sort((a,b)=>a-b).map(d=>`<div class="ds-dy${d===td?' on':d<td?' past':''}"><span>${d}일</span><ol>${o.days[d].map(s=>`<li>${h(s)}</li>`).join('')}</ol></div>`).join('')}</div>`}).join('')}</div>`}
+  const {weeks,tw,td}=DASH_CALC.monthWeeks(t,scDated().filter(x=>!scIsDuty(x)).sort(scSort));
+  if(!weeks.length)return '<p class="ds-empty">이번 달 일정 없음</p>';
+  return `<div class="ds-schl" id="dsSch">${weeks.map(o=>
+    `<div class="ds-wk${o.w<tw?' past':''}"${o.w===tw?' data-cur':''}><p class="ds-wkt"><b>${o.w}주차</b>${o.theme.length?` ${h(o.theme.join(' · '))}`:''}</p>
+      ${o.days.map(x=>`<div class="ds-dy${x.d===td?' on':x.d<td?' past':''}"><span>${x.d}일</span><ol>${x.items.map(s=>`<li>${h(s)}</li>`).join('')}</ol></div>`).join('')}</div>`).join('')}</div>`}
 
-/* 안전현황 판 (home=true: 홈 화면 맨 위 · 폰에서는 요약만) */
-/* 작업허가서: J-ONE 안전작업허가 요청·승인 중 오늘이 허가기간에 걸리는 건 (승인요청 먼저).
-   자료 d.permits=[{st:'req'|'ok',sn 상태 이름,from,to('YYYY-MM-DD HH:MM'),co 업체,target 작업허가대상,place 작업장소,work 작업내용}], d.permitsAt 받은 시각(ms)
-   — 사무실 PC가 보내기 전에는 없음. 표는 카드 높이만큼(5줄) 보이고 나머지는 안에서 내려 봄 */
-function dashPermit(d,t){const L=d&&d.permits;
-  if(!Array.isArray(L))return {body:'<p class="ds-empty">J-ONE 연동 준비 중</p>'};
-  const day=v=>String(v||'').slice(0,10),hm=v=>String(v||'').slice(11,16),md=v=>day(v).slice(5).replace('-','.');
-  const per=p=>{const a=p.from,b=p.to||p.from;return day(a)===day(b)?`${md(a)} ${hm(a)}${hm(b)?'~'+hm(b):''}`:`${md(a)}~${md(b)}`};
-  const on=L.filter(p=>day(p.from)<=t&&t<=day(p.to||p.from)).sort((a,b)=>(a.st==='ok')-(b.st==='ok')||String(a.from).localeCompare(String(b.from)));
-  const nq=on.filter(p=>p.st!=='ok').length,c=x=>`<td title="${h(x||'')}">${h(x||'')}</td>`;
-  return {right:`승인요청 ${nq} · 승인완료 ${on.length-nq}${d.permitsAt?` · J-ONE ${new Date(d.permitsAt).toTimeString().slice(0,5)} 기준`:''}`,
-    body:on.length?`<div class="ds-pt"><table><thead><tr><th>상태</th><th>작업허가대상</th><th>업체명</th><th>작업장소</th><th>작업내용</th><th>허가기간</th></tr></thead><tbody>${on.map(p=>`<tr><td><span class="ds-st${p.st==='ok'?'':' q'}"${p.sn?` title="${h(p.sn)}"`:''}>${p.st==='ok'?'승인완료':'승인요청'}</span></td>${c(p.target)}${c(p.co)}${c(p.place)}${c(p.work)}<td>${h(per(p))}</td><td class="m">${h([p.co,p.place,p.work].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`
-      :'<p class="ds-empty">오늘 작업허가 없음</p>'}}
-function dashBoard(home){
-  const t=today(),d=DASH.data,att=d&&d.date===t?d:null,c=dashCfg();
-  const s=DASH_CALC.stats(att?att.rows:[],W,{...c,staff:d&&d.staff}),eq=dashEquip(),target=eq.n-eq.rest;
-  const dt=new Date(),th=dashTheme();
-  const tyE=Object.entries(eq.ty).sort((a,b)=>b[1].n-a[1].n),coE=Object.entries(s.co).sort((a,b)=>b[1]-a[1]);
-  return `<div class="ds-wrap${home?' ds-home':''}"><div class="ds ${th}" id="ds">
-   <header class="ds-top"><div class="ds-ttl"><h2>일일 안전현황</h2><p>${h(S.site||'')}</p></div>
-    <div class="ds-meta"><b>${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</b><span>${dashState(d,att)}</span></div>
-    <div class="ds-tools"><button type="button" class="ds-ic" id="dsRe" title="새로 고침" aria-label="새로 고침">↻</button>
-     <div class="ds-tg" role="group" aria-label="화면 밝기"><button type="button" data-th="dk" class="${th==='dk'?'on':''}" aria-label="어두운 화면">어둡게</button><button type="button" data-th="lt" class="${th==='lt'?'on':''}" aria-label="밝은 화면">밝게</button></div>
-     <button type="button" class="ds-ic" id="dsFs" title="전체 화면" aria-label="전체 화면">⛶</button></div></header>
-   ${home?dashMini(s,eq):''}
-   <div class="ds-g">
-    ${dsCard('ds-a','오늘 출역',`<p class="ds-big">${dsN(s.total)}<small>명</small></p>
+/* ── 판의 카드들: 하나에 함수 하나, 모두 dsCard(...) 글자를 돌려줌 ── */
+
+/* 오늘 출역: 큰 숫자, 대장 일치·관리자 한 막대, 외부인원·평균 출근 */
+const dashCardAtt=s=>dsCard('ds-a','오늘 출역',`<p class="ds-big">${dsN(s.total)}<small>명</small></p>
      ${dsStack([{l:'대장 일치',v:s.ours,c:'var(--k)'},{l:'관리자',v:s.staff,c:'var(--k36)'}],s.total)}
-     <div class="ds-pair"><div><span>외부인원</span><b>${dsN(s.ext)}<small>명</small></b></div><div><span>평균 출근</span><b>${s.avgIn}</b></div></div>`)}
-    ${dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div class="ds-eql"><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
+     <div class="ds-pair"><div><span>외부인원</span><b>${dsN(s.ext)}<small>명</small></b></div><div><span>평균 출근</span><b>${s.avgIn}</b></div></div>`);
+
+/* 장비 점검: 왼쪽(점검 대수·미점검·관리감독자) · 오른쪽(종류 3개 + 외 N종 · 운전원) */
+function dashCardEquip(eq){
+  const target=eq.n-eq.rest,tyE=Object.entries(eq.ty).sort((a,b)=>b[1].n-a[1].n);
+  return dsCard('ds-e',dsLink('eqcheck','장비 점검'),`<div class="ds-eq"><div class="ds-eql"><p class="ds-big">${eq.ok}<small>/ ${target}대</small></p>
      <div class="ds-trk ds-trk-hero"><i style="width:${dsPct(eq.ok,target)}%"></i></div>
      <div class="ds-rows">${dsRow('미점검',`${eq.no}대`,{view:'eqcheck',cls:eq.no?'al':''})}${dsRow('휴무',`${eq.rest}대`)}${dsRow('주간 사진 미제출',`${eq.nophoto}대`,{view:'eqcheck'})}</div>
      ${dsDone('관리감독자 점검',eq.mgr,target,eq.mgrMiss,'mgr')}</div>
      <div class="ds-eqr"><div class="ds-ty">${tyE.slice(0,3).map(([k,v])=>dsRatio(k,v.ok,v.n-v.rest,'대',v.no)).join('')}${tyE.length>3?`<p class="ds-note">외 ${tyE.length-3}종</p>`:''}</div>
      ${dsDone('운전원 점검',eq.drv,target,eq.drvMiss,'drv')}</div></div>`)}
+
+/* 인원 구성: 대장 일치 인원 중 고령·취약·유소견·외국인 */
+const dashCardPeople=(s,c)=>dsCard('ds-d',dsLink('workers','인원 구성'),
+  dsProg(`고령 (만 ${c.elder}세 이상)`,s.elder,s.ours)+dsProg(`취약 (만 ${c.vuln}세 이상·유소견)`,s.vuln,s.ours,{view:'vuln'})+dsProg('유소견 (대장 비고)',s.find,s.ours)+dsProg('외국인',s.foreign,s.ours),
+  `대장 일치 ${dsN(s.ours)}명 중`);
+
+const dashCardAge=s=>dsCard('ds-f','연령대',dsDonutCard(dashAgeParts(s.band),dsN(s.total)));
+const dashCardNat=s=>dsCard('ds-n','외국인 국적',s.foreign?dsDonutCard(dashNatParts(s.nat),dsN(s.foreign)):'<p class="ds-empty">오늘 외국인 출역 없음</p>');
+
+/* 협력사별 출역: 많은 순 6곳 */
+function dashCardCo(s){const coE=Object.entries(s.co).sort((a,b)=>b[1]-a[1]);
+  return dsCard('ds-o','협력사별 출역',`<div class="ds-two">${coE.slice(0,6).map(([n,v])=>dsProg(n,v,s.total)).join('')||'<p class="ds-empty">자료 없음</p>'}</div>`,`${s.cos}곳`)}
+
+/* 작업허가서: J-ONE 안전작업허가 요청·승인 중 오늘이 허가기간에 걸리는 건 (승인요청 먼저, DASH_CALC.permitsOn).
+   자료 d.permits=[{st:'req'|'ok',sn 상태 이름,from,to('YYYY-MM-DD HH:MM'),co 업체,target 작업허가대상,place 작업장소,work 작업내용}], d.permitsAt 받은 시각(ms)
+   — 사무실 PC가 보내기 전에는 없음. 표는 카드 높이만큼(5줄) 보이고 나머지는 안에서 내려 봄. td.m 은 폰에서만 보이는 둘째 줄 */
+const DASH_PERMIT_COLS=['상태','작업허가대상','업체명','작업장소','작업내용','허가기간'];
+function dashCardPermit(d,t){
+  const card=(body,right)=>dsCard('ds-p','작업허가서',body,right);
+  if(!Array.isArray(d&&d.permits))return card('<p class="ds-empty">J-ONE 연동 준비 중</p>');
+  const {on,nq}=DASH_CALC.permitsOn(d.permits,t),c=x=>`<td title="${h(x||'')}">${h(x||'')}</td>`;
+  const row=p=>`<tr><td><span class="ds-st${p.st==='ok'?'':' q'}"${p.sn?` title="${h(p.sn)}"`:''}>${p.st==='ok'?'승인완료':'승인요청'}</span></td>${c(p.target)}${c(p.co)}${c(p.place)}${c(p.work)}<td>${h(DASH_CALC.permitPeriod(p))}</td><td class="m">${h([p.co,p.place,p.work].filter(Boolean).join(' · '))}</td></tr>`;
+  return card(on.length?`<div class="ds-pt"><table><thead><tr>${DASH_PERMIT_COLS.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`
+      :'<p class="ds-empty">오늘 작업허가 없음</p>',
+    `승인요청 ${nq} · 승인완료 ${on.length-nq}${d.permitsAt?` · J-ONE ${dashTime(d.permitsAt)} 기준`:''}`)}
+
+/* 머리줄: 제목·현장 · 날짜·J-ONE 상태 · 새로 고침/밝기/전체 화면 */
+function dashHeader(d,att,th){const dt=new Date();
+  return `<header class="ds-top"><div class="ds-ttl"><h2>일일 안전현황</h2><p>${h(S.site||'')}</p></div>
+    <div class="ds-meta"><b>${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</b><span>${dashState(d,att)}</span></div>
+    <div class="ds-tools"><button type="button" class="ds-ic" id="dsRe" title="새로 고침" aria-label="새로 고침">↻</button>
+     <div class="ds-tg" role="group" aria-label="화면 밝기"><button type="button" data-th="dk" class="${th==='dk'?'on':''}" aria-label="어두운 화면">어둡게</button><button type="button" data-th="lt" class="${th==='lt'?'on':''}" aria-label="밝은 화면">밝게</button></div>
+     <button type="button" class="ds-ic" id="dsFs" title="전체 화면" aria-label="전체 화면">⛶</button></div></header>`}
+
+/* 안전현황 판 (home=true: 홈 화면 맨 위 · 폰에서는 요약만). 카드 자리는 css .ds-g 와 카드 이름(ds-a, ds-e …)이 정함 */
+function dashBoard(home){
+  const t=today(),d=DASH.data,att=d&&d.date===t?d:null,c=dashCfg(),th=dashTheme();
+  const s=DASH_CALC.stats(att?att.rows:[],W,{...c,staff:d&&d.staff}),eq=dashEquip();
+  return `<div class="ds-wrap${home?' ds-home':''}"><div class="ds ${th}" id="ds">
+   ${dashHeader(d,att,th)}
+   ${home?dashMini(s,eq):''}
+   <div class="ds-g">
+    ${dashCardAtt(s)}
+    ${dashCardEquip(eq)}
     ${dsCard('ds-s','안전·일정',dashSafety(t))}
-    ${dsCard('ds-d',dsLink('workers','인원 구성'),dsProg(`고령 (만 ${c.elder}세 이상)`,s.elder,s.ours)+dsProg(`취약 (만 ${c.vuln}세 이상·유소견)`,s.vuln,s.ours,{view:'vuln'})+dsProg('유소견 (대장 비고)',s.find,s.ours)+dsProg('외국인',s.foreign,s.ours),`대장 일치 ${dsN(s.ours)}명 중`)}
-    ${dsCard('ds-f','연령대',dsDonutCard(dashAgeParts(s.band),dsN(s.total)))}
-    ${dsCard('ds-n','외국인 국적',s.foreign?dsDonutCard(dashNatParts(s.nat),dsN(s.foreign)):'<p class="ds-empty">오늘 외국인 출역 없음</p>')}
-    ${dsCard('ds-o','협력사별 출역',`<div class="ds-two">${coE.slice(0,6).map(([n,v])=>dsProg(n,v,s.total)).join('')||'<p class="ds-empty">자료 없음</p>'}</div>`,`${s.cos}곳`)}
-    ${(p=>dsCard('ds-p','작업허가서',p.body,p.right))(dashPermit(d,t))}
+    ${dashCardPeople(s,c)}
+    ${dashCardAge(s)}
+    ${dashCardNat(s)}
+    ${dashCardCo(s)}
+    ${dashCardPermit(d,t)}
    </div></div>${home?'<button type="button" class="ds-more" id="dsMore">안전현황 전체 보기</button>':''}</div>`}
 
 /* 다시 그리기: 보고 있는 화면만 (홈에서 창이 떠 있으면 건드리지 않음) */
