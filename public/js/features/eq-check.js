@@ -51,7 +51,7 @@ R.eqcheck=()=>{
     <div class="eqdays">${days.map((d,i)=>{const m=eqDayMark(e.id,d);return `<div class="eqd${d===t?' today':''}${m==='O'?' ok':m==='X'?' bad':''}${d>t&&!m?' off':''}"><span>${WD6[i]} ${md(d)}</span><b>${m==='R'?'휴무':m==='O'?'○':m==='X'?'×':m==='P'?'…':d>t?'':'–'}</b></div>`}).join('')}</div>
     ${future?'':`<div class="eq-acts"><button class="btn sm${eqWeekRec(e.id,mon)?' line':''}" data-wk="${e.id}"><i class="i i-pen"></i> ${eqWeekRec(e.id,mon)?'점검표 수정':'주간 점검표'}</button>
       <button class="btn sm ${pn>=slots?'line':'ghost'}" data-wp="${e.id}"><i class="i i-camera"></i> 주간 사진 ${pn}/${slots}</button></div>
-      ${drv||wch?'':`<button class="btn sm line" data-pr="${e.id}" style="width:100%;margin-top:8px"><i class="i i-print"></i> 이 장비 출력</button>`}`}${drv?'':eqDrvLine(e,mon,days,'drv')+(seeW?eqDrvLine(e,mon,days,'wch'):'')}</div>`}).join('')}
+      ${drv||wch?'':`<button class="btn sm line" data-pr="${e.id}" style="width:100%;margin-top:8px"><i class="i i-print"></i> 이 장비 출력</button>`}`}${drv?'':(wch?'':eqDrvLine(e,mon,days,'drv'))+(seeW?eqDrvLine(e,mon,days,'wch'):'')}</div>`}).join('')}
   ${wk.length&&!list.length?'<div class="card empty">해당 장비 없음</div>':''}`;
   const setD=v=>{R.eqcheck.d=v;R.eqcheck()};
   $('#wPrev').onclick=()=>setD(addDays(mon,-7));$('#wNext').onclick=()=>setD(addDays(mon,7));if($('#wNow'))$('#wNow').onclick=()=>setD(t);
