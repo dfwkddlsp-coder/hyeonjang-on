@@ -13,9 +13,9 @@ const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 
 /* ---------- 알림 종류와 '누가 했을 때' ---------- */
 export const PUSH_EVENTS = {
-  eqcheck: { label: '장비점검 저장', from: ['staff', 'user', 'driver', 'guest'] },
-  violation: { label: '삼진아웃 적발', from: ['staff', 'user'] },
-  alcohol: { label: '음주 적발', from: ['staff', 'user'] },
+  eqcheck: { label: '장비점검 저장', from: ['staff', 'user', 'driver', 'guest', 'watcher'] },
+  violation: { label: '삼진아웃 적발·승인 요청', from: ['staff', 'user', 'watcher'] },
+  alcohol: { label: '음주 적발', from: ['staff', 'user', 'watcher'] },
   feedback: { label: '새 의견', from: ['staff', 'user', 'driver', 'guest'], need: 'feedback.view' },
   guestjoin: { label: '임시 출입 입장', from: [] },
   joinreq: { label: '가입 신청', from: [], need: 'join.approve' },

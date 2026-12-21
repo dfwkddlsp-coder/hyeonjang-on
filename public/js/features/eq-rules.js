@@ -46,10 +46,12 @@ const eqName=e=>`${e.type||'장비'}${e.plate?`(${e.plate})`:''}`;
 const isMine=e=>!!S.inspector&&norm(e.manager)===norm(S.inspector);
 /* 점검은 둘로 따로: 관리자 점검(mgr — 운영자·관리자·사용자)과 운전원 점검(drv — 장비운전원·임시 운전원).
    기록이 따로라 한쪽이 체크한 것이 다른 쪽 점검표에 뜨지 않음. tr을 안 주면 내 쪽 */
-const myTrack=()=>can('eq.drv')&&!can('eq.mgr')?'drv':'mgr'; // 운전원 점검만 할 수 있으면 운전원 쪽
-const eqCanCheck=()=>can('eq.mgr')||can('eq.drv'); // 둘 다 없으면 점검표·사진은 보기만 (저장해도 서버가 거절하므로 버튼을 안 보임)
-const weekRecId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wkd':'wk'}-${eid}-${mon}`;
-const weekPhotoId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wpd':'wp'}-${eid}-${mon}`;
+/* 감시단 점검(wch)은 셋째 쪽: 관리자·운전원 점검과 따로 기록하고, 출력도 따로 (보통 출력에는 안 나옴) */
+const myTrack=()=>can('eq.mgr')?'mgr':can('eq.drv')?'drv':can('eq.wch')?'wch':'mgr'; // 관리자 점검을 못 하면 운전원 → 감시단 쪽
+const EQ_TR_N={mgr:'관리자 점검',drv:'운전원 점검',wch:'감시단 점검'};
+const eqCanCheck=()=>can('eq.mgr')||can('eq.drv')||can('eq.wch'); // 둘 다 없으면 점검표·사진은 보기만 (저장해도 서버가 거절하므로 버튼을 안 보임)
+const weekRecId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wkd':tr==='wch'?'wkw':'wk'}-${eid}-${mon}`;
+const weekPhotoId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wpd':tr==='wch'?'wpw':'wp'}-${eid}-${mon}`;
 const eqWeekRec=(eid,mon,tr)=>EC.find(c=>c.id===weekRecId(eid,mon,tr)&&!c.void);
 const eqWeekPhoto=(eid,mon,tr)=>EC.find(c=>c.id===weekPhotoId(eid,mon,tr)&&!c.void);
 /* 예전 방식(하루 1건) 기록도 같이 읽음 */

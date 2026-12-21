@@ -72,7 +72,7 @@ const dashMini=(s,eq)=>`<div class="ds-mini"><div class="ds-ks">${dsKpi('오늘 
 /* 오늘 안전·일정 (다른 기능의 자료) */
 function dashSafety(t){
   const at=A.filter(a=>a.date===t&&!a.void&&!a.retestOf),bad=at.filter(a=>isAlcBad(alcFinal(a))).length;
-  const vt=V.filter(v=>v.date===t&&!v.void).length;
+  const vt=V.filter(v=>v.date===t&&vOn(v)).length;
   const sch=can('sched.view')&&typeof scDay==='function'?scDay(t):[],plan=sch.filter(x=>!scIsDuty(x)),duty=sch.length?scDutyName(t):'';
   const rows=`${dsRow('음주측정',at.length?(bad?`적발 ${bad}명`:`${at.length}명 이상 없음`):'측정 없음',{view:'alcohol',cls:bad?'al':''})}
      ${dsRow('삼진아웃 (오늘)',vt?`${vt}건`:'없음',{view:'strike',cls:vt?'al':''})}

@@ -24,10 +24,10 @@ R.alcohol=()=>{
   bindItems();$$('[data-aid]',$('#pendL')||document.createElement('div')).forEach(el=>el.onclick=()=>{const a=A.find(x=>x.id===el.dataset.aid);alcForm({name:a.name,company:a.company,job:a.job,workerId:a.workerId,equip:a.equip,plate:a.plate},a)});
 };
 function alcForm(p,parent){
-  const k=pkey(p.name,p.company);const prevBadN=alcBadCount(k,parent&&parent.id);
+  const k=pkey(p.name,p.company);let prevBadN=isWatcher()?0:alcBadCount(k,parent&&parent.id); /* 감시단은 남의 기록을 못 받으므로 저장할 때 서버에 이전 적발 횟수만 물음 */
   $('#ap').style.display='none';
   $('#aform').innerHTML=`<div class="who"><div style="flex:1"><div class="nm">${h(p.name)} ${parent?'<span class="badge bwarn">재측정</span>':''}</div><div class="muted">${h(p.company)} · ${h(p.job||'')}${p.equip?' · 장비 '+h(p.equip)+' '+h(p.plate||''):''}</div>
-   ${isBanned(k)?'<div class="badge b3" style="margin-top:6px">삼진아웃 퇴출자</div>':''}${vulnBadge(p.name,p.company)}${prevBadN?`<div class="badge bbad" style="margin-top:6px">이전 음주 적발 ${prevBadN}회 — 이번 적발 시 ${prevBadN+1>=S.alc.outCount?'영구퇴출':(prevBadN+1)+'회'}</div>`:''}
+   ${isBanned(k)?'<div class="badge b3" style="margin-top:6px">삼진아웃 퇴출자</div>':''}${vulnBadge(p.name,p.company)}<span id="aPrev"></span>${prevBadN?`<div class="badge bbad" style="margin-top:6px">이전 음주 적발 ${prevBadN}회 — 이번 적발 시 ${prevBadN+1>=S.alc.outCount?'영구퇴출':(prevBadN+1)+'회'}</div>`:''}
    ${parent?`<div class="small" style="margin-top:6px">1차 측정 ${hm(parent.at)} · ${parent.refused?'거부':f3(parent.value)+'%'}</div>`:''}</div><button class="btn ghost sm" id="ac">취소</button></div>
    <div class="grid g2" style="margin-top:12px"><div><label class="f">측정결과 (%)</label><input class="inp big" id="av" inputmode="decimal" placeholder="0.000" style="font-size:32px;text-align:center"></div>
    <div><label class="f">판정</label><div class="judge" id="aj" style="background:var(--chip)">—</div></div></div>
@@ -38,6 +38,9 @@ function alcForm(p,parent){
   bindCombos($('#aform'));const getPh=photoInputs($('#aPh'),[],4,{cap:'설명 (선택)'});
   const cancel=()=>{$('#aform').innerHTML='';$('#ap').style.display='block';$('#ap input').focus()};
   $('#ac').onclick=cancel;
+  /* 감시단: 이전 적발 횟수·퇴출 여부를 서버에 물어 표시 (기록 내용은 안 받음, 인터넷 없으면 저장할 때 다시 물음) */
+  if(isWatcher())api('alc/prev',{pkey:k}).then(r=>{const el=$('#aPrev');if(!el)return;prevBadN=r.bad||0;
+    el.innerHTML=(r.ban?'<div class="badge b3" style="margin-top:6px">퇴출자</div>':'')+(prevBadN?`<div class="badge bbad" style="margin-top:6px">이전 음주 적발 ${prevBadN}회 — 이번 적발 시 ${prevBadN+1>=S.alc.outCount?'영구퇴출':(prevBadN+1)+'회'}</div>`:'')}).catch(()=>{});
   const show=()=>{const v=parseFloat($('#av').value);if(isNaN(v)){$('#aj').textContent='—';$('#aj').className='judge';return}
     const j=judge(v,false,!!parent);const out=j!=='정상'&&j!=='재측정'&&prevBadN+1>=S.alc.outCount;$('#aj').textContent=j+(out?' · 영구퇴출':'')+' · '+JUDGE_ACT[j];$('#aj').className='judge badge '+judgeCls(j)};
   $('#av').oninput=show;setTimeout(()=>$('#av').focus(),50);
@@ -48,9 +51,10 @@ function alcForm(p,parent){
     const a={id:uid(),at,date:at.slice(0,10),name:p.name,company:$('#aCo').value.trim()||p.company,job:$('#aJob').value.trim(),equip:p.equip||'',plate:p.plate||'',workerId:p.workerId||'',pkey:k,
       value:refused?null:val,refused,judge:j,action:JUDGE_ACT[j],measurer:$('#am').value.trim(),follow:'',retestOf:parent?parent.id:'',created:at,
       photos:getPh().map(x=>({src:x.src,cap:x.cap||''})),byId:ME?ME.id:''};
+    if(isAlcBad(a)&&isWatcher()){try{prevBadN=(await api('alc/prev',{pkey:k})).bad||0}catch(x){return toast('인터넷 연결을 확인하세요 (이전 적발 횟수를 서버에서 확인해야 합니다)')}}
     if(isAlcBad(a)){a.badNo=prevBadN+1;if(a.badNo>=S.alc.outCount){a.out=true;a.action+=` / ${a.badNo}회 적발 – 영구퇴출`}}
     await save('alcohol',a);
-    if(a.out){const w=workerByKey(k);if(w){w.banned=true;w.bannedAt=at;w.bannedReason='음주 '+a.badNo+'회 적발';await save('workers',w)}}
+    if(a.out&&!isWatcher()){const w=workerByKey(k);if(w){w.banned=true;w.bannedAt=at;w.bannedReason='음주 '+a.badNo+'회 적발';await save('workers',w)}}
     if(parent){parent.follow=`재측정 ${hm(at)} ${refused?'거부':val.toFixed(3)} → ${j}`;await save('alcohol',parent)}
     if(!S.inspector){S.inspector=a.measurer;saveSettings()}
     toast(`${p.name} · ${j}`);

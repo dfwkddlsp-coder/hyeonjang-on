@@ -97,7 +97,7 @@ async function loadFeedback(all){FB_ALL=all;const box=$('#fbBox');if(!box)return
   try{const r=await api('feedback');const items=r.items.filter(x=>all||x.status!=='done');
     $('#fbAll').textContent=all?'새 의견만 보기':'확인한 것도 보기';$('#fbAll').onclick=()=>loadFeedback(!FB_ALL);
     box.innerHTML=items.map(x=>`<div class="it" data-fb="${h(x.id)}"><div class="m"><div>${x.status==='done'?'<span class="badge bgray">확인함</span>':'<span class="badge bbad">새 의견</span>'} <span class="badge bgray">${h(x.kind)}</span> ${x.photos&&x.photos.length?'📷':''}</div>
-      <div class="ell" style="margin-top:4px">${h(x.text)}</div><div class="small muted">${h(x.by)} (${h(({admin:'운영자',manager:'관리자',user:'사용자',driver:'장비운전원'})[x.role]||'')}${x.org?' · '+h(x.org):''}) · ${fmtDT(nowLocalOf(x.at))}</div></div></div>`).join('')||`<div class="empty">${all?'받은 의견이 없습니다':'새 의견이 없습니다'}</div>`;
+      <div class="ell" style="margin-top:4px">${h(x.text)}</div><div class="small muted">${h(x.by)} (${h(({admin:'운영자',manager:'관리자',user:'사용자',driver:'장비운전원',watcher:'감시단'})[x.role]||'')}${x.org?' · '+h(x.org):''}) · ${fmtDT(nowLocalOf(x.at))}</div></div></div>`).join('')||`<div class="empty">${all?'받은 의견이 없습니다':'새 의견이 없습니다'}</div>`;
     $$('[data-fb]',box).forEach(el=>el.onclick=()=>showFeedback(r.items.find(x=>x.id===el.dataset.fb)))}
   catch(x){box.innerHTML=`<div class="empty">${h(navigator.onLine?x.message:'받은 의견은 인터넷 연결이 필요합니다')}</div>`}}
 const nowLocalOf=t=>{const d=new Date(t);return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
@@ -133,7 +133,7 @@ function bindGuideSettings(){
 /* 저장 거절 기록 (권한 'rejects.view', 기본 운영자만): 서버가 받아 주지 않은 저장 — 누가·언제·무엇을·왜.
    그 사람 폰의 '저장 실패'에 내용이 보관되므로, 원인을 고친 뒤 다시 보내기를 안내하면 됨 */
 {const f=R.settings;R.settings=(...a)=>{f(...a);if(!SERVER||!can('rejects.view'))return;
-  const RN={admin:'운영자',manager:'관리자',user:'사용자',driver:'장비운전원',guest:'임시 운전원'};
+  const RN={admin:'운영자',manager:'관리자',user:'사용자',driver:'장비운전원',guest:'임시 운전원',watcher:'감시단'};
   V$().insertAdjacentHTML('beforeend',`<section class="st" data-st="guide"><div class="card"><b>저장 거절 기록</b>
     <div class="small muted" style="margin-top:4px">서버가 받아 주지 않은 저장이에요(권한·사진 크기 등). 내용은 그 사람 폰의 <b>저장 실패</b>에 보관돼요. 원인을 고친 뒤 다시 보내기를 안내하세요.</div>
     <div class="list" id="rjBox" style="margin-top:6px"><div class="empty">불러오는 중…</div></div></div></section>`);

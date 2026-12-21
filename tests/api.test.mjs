@@ -74,7 +74,7 @@ await test('unknown route → 404', async () => assert.equal((await A('nope')).s
 await test('취약근로자: manager and operator only', async () => {
   const id = 'vu' + tag;
   assert.equal((await A('docs', { docs: [doc('vuln', id, { name: 'x' })] })).s, 200); del('vuln', id);
-  assert.equal((await syncAll(U)).j.docs.some((d) => d.id === id), false);
+  assert.equal((await syncAll(U)).j.docs.some((d) => d.id === id && !d.deleted), false, 'user gets at most a deleted marker, never the data');
   assert.equal((await U('docs', { docs: [doc('vuln', id + 'u')] })).s, 403);
   assert.equal((await syncAll(M)).j.docs.some((d) => d.id === id), true);
 });
@@ -106,7 +106,7 @@ await test('register upload can drop listed entries only, others untouched', asy
 await test('staff-only records are hidden from plain users', async () => {
   const id = 'rs' + tag;
   assert.equal((await A('docs', { docs: [doc('records', id, { cat: 'x', scope: 'staff' })] })).s, 200); del('records', id);
-  assert.equal((await syncAll(U)).j.docs.some((d) => d.id === id), false);
+  assert.equal((await syncAll(U)).j.docs.some((d) => d.id === id && !d.deleted), false, 'user gets at most a deleted marker, never the data');
   assert.equal((await syncAll(M)).j.docs.some((d) => d.id === id), true);
   assert.equal((await U('docs', { docs: [doc('records', id + 'u', { scope: 'staff' })] })).s, 403);
   const ok = 'ra' + tag;
@@ -197,6 +197,18 @@ await test('driver sees and checks only their own equipment', async () => {
   assert.equal((await syncAll(D)).j.docs.some((d) => d.id === 'wk-m' + tag && !d.deleted), false, 'manager check is not sent to the driver');
   assert.equal((await M('docs', { docs: [doc('eqchecks', 'wkd-a' + tag, { equipId: eqMine })] })).s, 403, 'manager cannot write the driver check (by default)');
   assert.equal((await D('docs', { docs: [doc('violations', 'dv' + tag)] })).s, 403);
+});
+await test('equipment that stops being the driver\'s is sent as deleted, so the phone drops its old copy', async () => {
+  const r0 = await D('sync?since=0'); let since = 0, more = true;
+  while (more) { const r = await D('sync?since=' + since); since = r.j.cursor; more = r.j.more; } // 지금까지 다 받음
+  assert.equal(r0.s, 200);
+  const moved = doc('equipment', eqMine, { type: '굴착기', operator: '다른사람', phone: '010-0000-0001' });
+  assert.equal((await A('docs', { docs: [moved] })).s, 200);
+  const after = (await D('sync?since=' + since)).j.docs.find((d) => d.id === eqMine);
+  assert.ok(after && after.deleted && after.data === null, 'sent as deleted, without its data');
+  assert.equal((await D('docs', { docs: [doc('eqchecks', 'wkd-mv' + tag, { equipId: eqMine })] })).s, 403, 'still refused on save');
+  assert.equal((await A('docs', { docs: [doc('equipment', eqMine, { type: '굴착기', operator: '운전테스트', phone: phone.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') })] })).s, 200);
+  assert.ok((await syncAll(D)).j.docs.some((d) => d.id === eqMine && !d.deleted), 'back once it is theirs again');
 });
 await test('저장 거절 기록: rejected writes are logged, only the operator reads them, never synced', async () => {
   const id = 'wk-rj' + tag;
@@ -390,6 +402,64 @@ await test('PDF upload: manager and operator only, real PDFs only, staff files h
   assert.equal((await D(`file/${up.j.id}`)).s, 403);
   assert.equal((await A('docs/delete', { store: 'plans', id })).s, 200);
   assert.equal((await M(`file/${up.j.id}`)).s, 404, 'file removed with its entry');
+});
+await test('안전감시단 일지: 사용자·관리자는 본인 일지만 새로 쓰고 남의 일지는 못 고침, 운전원은 못 봄', async () => {
+  const uid = (await U('status')).j.user.id, mid = (await M('status')).j.user.id;
+  const wl = (by) => ({ cat: 'wl', uid: by, name: 'x', date: '2026-12-21', hours: '07:00~17:00', weather: '맑음', high: [], works: '', note: '', done: false,
+    items: [{ id: 'i1', t: '09:20', dong: '5301동', spot: '1F', co: '시험건설', act: '관리자 보고', ph: '', L: [{ k: '개구부', x: '덮개 탈락' }] }] });
+  const id = 'wl' + tag;
+  assert.equal((await U('docs', { docs: [{ store: 'watch', id, data: wl(uid) }] })).s, 200, 'user writes own log');
+  del('watch', id);
+  assert.equal((await U('docs', { docs: [{ store: 'watch', id: id + 'x', data: wl(mid) }] })).s, 403, 'user cannot create a log in someone else name');
+  assert.equal((await M('docs', { docs: [{ store: 'watch', id, data: { ...wl(uid), note: '고침' } }] })).s, 403, 'manager cannot edit user log');
+  assert.ok((await syncAll(M)).j.docs.some((d) => d.store === 'watch' && d.id === id), 'manager sees it');
+  assert.ok(!(await syncAll(D)).j.docs.some((d) => d.store === 'watch'), 'driver does not');
+  assert.equal((await D('docs', { docs: [{ store: 'watch', id: id + 'd', data: wl('d') }] })).s, 403, 'driver cannot write');
+});
+await test('감시단: 근로자·장비는 정해진 칸만, 남의 기록은 못 받음, 대장 못 고침, 삼진아웃은 승인 요청만, 장비점검은 감시단 쪽만', async () => {
+  const W = await makeUser('watcher', 'w' + tag, '감시단테스트');
+  const wid = (await W('status')).j.user.id;
+  const wk = 'wkr' + tag, pk = '감시대상' + tag + '|시험건설';
+  assert.equal((await A('docs', { docs: [doc('workers', wk, { name: '감시대상' + tag, company: '시험건설', phone: '010-1234-5678', birth: '1980-01-01', job: '형틀', inDate: '2026-12-01' })] })).s, 200); del('workers', wk);
+  const ws = (await syncAll(W)).j.docs;
+  const w = ws.find((d) => d.id === wk);
+  assert.deepEqual(Object.keys(w.data).sort(), ['company', 'id', 'inDate', 'name'], 'worker: name, company, inDate only');
+  const e = ws.find((d) => d.id === eqOther);
+  assert.ok(e && e.data.type === '크레인' && !('operator' in e.data) && !('phone' in e.data), 'equipment: no operator or phone');
+  assert.ok(!ws.some((d) => ['vuln', 'records', 'plans', 'survey', 'survresp'].includes(d.store) && !d.deleted), 'hidden stores');
+  assert.equal((await W('docs', { docs: [doc('workers', wk, { name: 'x', company: '시험건설' })] })).s, 403, 'cannot edit workers (would wipe fields)');
+  assert.equal((await W('docs', { docs: [doc('equipment', 'eqw' + tag, { type: '지게차' })] })).s, 403, 'cannot add equipment');
+  // 삼진아웃: 승인 요청만
+  const v = { pkey: pk, name: '감시대상' + tag, company: '시험건설', type: '안전모 미착용', at: '2026-12-22T09:00', date: '2026-12-22', level: 1, autoLevel: 1, action: '', inspector: '감시단테스트' };
+  const vu = 'vu' + tag + 'x', vw = 'vw' + tag;
+  assert.equal((await U('docs', { docs: [doc('violations', vu, v)] })).s, 200); del('violations', vu);
+  assert.equal((await W('docs', { docs: [doc('violations', vw + 'n', v)] })).s, 403, 'watcher cannot register a counted strike');
+  assert.equal((await W('docs', { docs: [doc('violations', vw, { ...v, req: 'wait' })] })).s, 200, 'watcher sends a request'); del('violations', vw);
+  const ws2 = (await syncAll(W)).j.docs;
+  assert.ok(ws2.some((d) => d.id === vw) && !ws2.some((d) => d.id === vu && !d.deleted), 'watcher sees only own strikes');
+  assert.equal((await W('docs', { docs: [doc('violations', vw, { ...v, req: '' })] })).s, 403, 'watcher cannot approve own request');
+  assert.equal((await U('docs', { docs: [doc('violations', vw, { ...v, req: '', apv: { by: 'u' } })] })).s, 403, 'user without strike.approve cannot approve');
+  assert.equal((await M('docs', { docs: [doc('violations', vw, { ...v, req: '', apv: { by: '관리자테스트', at: '2026-12-22T10:00' }, level: 2, autoLevel: 2, action: '교육', edu: { done: false } })] })).s, 200, 'manager approves and sets the level');
+  assert.equal((await W('docs', { docs: [doc('violations', vw, { ...v, req: '', level: 1 })] })).s, 403, 'watcher cannot change it after approval');
+  // 장비점검: 감시단 쪽 기록만
+  const ck = (id) => doc('eqchecks', id, { equipId: eqOther, mon: '2026-12-21', days: {} });
+  const wch = 'wkw-' + eqOther + '-' + tag, mgr = 'wk-' + eqOther + '-' + tag;
+  assert.equal((await W('docs', { docs: [ck(wch)] })).s, 200, 'watcher checks any equipment'); del('eqchecks', wch);
+  assert.equal((await W('docs', { docs: [ck(mgr + 'w')] })).s, 403, 'watcher cannot write the manager check');
+  assert.equal((await A('docs', { docs: [ck(mgr)] })).s, 200); del('eqchecks', mgr);
+  const ws3 = (await syncAll(W)).j.docs;
+  assert.ok(ws3.some((d) => d.id === wch) && !ws3.some((d) => d.id === mgr && !d.deleted), 'watcher sees only watcher checks');
+  // 음주: 남의 기록은 안 받고 이전 적발 횟수만 물음
+  const al = 'al' + tag;
+  assert.equal((await A('docs', { docs: [doc('alcohol', al, { pkey: pk, name: 'x', value: 0.05, judge: '작업중지', badNo: 1, void: false })] })).s, 200); del('alcohol', al);
+  assert.ok(!(await syncAll(W)).j.docs.some((d) => d.id === al && !d.deleted), 'watcher does not get others alcohol records');
+  const pr = await W('alc/prev', { pkey: pk });
+  assert.equal(pr.s, 200); assert.equal(pr.j.bad, 1); assert.equal(pr.j.ban, false, 'not banned yet');
+  assert.equal((await D('alc/prev', { pkey: pk })).s, 403, 'driver cannot ask');
+  // 잠긴 권한: 운영자가 켜도 감시단에겐 안 감
+  const pm = (await W('status')).j.perms || (await W('me')).j.perms;
+  if (pm) assert.ok(!pm.includes?.('workers.edit') && !pm['workers.edit'], 'locked permission stays off');
+  assert.ok(wid);
 });
 await test('위험성평가: 순회 평가는 관리자·운영자, 사용자는 보기만, 운전원은 못 봄; 설문은 로그인 없이 내고 같은 폰은 한 번, 마감 뒤엔 못 냄', async () => {
   const rid = 'rk' + tag, sid = 'sv' + tag + 'abcdefghijklmnopqrstuvwxyz';

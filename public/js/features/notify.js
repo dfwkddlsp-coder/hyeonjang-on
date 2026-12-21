@@ -1,6 +1,6 @@
 // 현장ON — 폰 알림 (운영자·관리자): 설정 → 알림. 이 기기 알림 켜기/끄기, 알림 종류별·누가 했을 때 켜기/끄기(슬라이드)
 'use strict';
-const PUSH_FROM={staff:'운영자·관리자가 했을 때',user:'사용자가 했을 때',driver:'장비운전원이 했을 때',guest:'임시 운전원이 했을 때'};
+const PUSH_FROM={staff:'운영자·관리자가 했을 때',user:'사용자가 했을 때',driver:'장비운전원이 했을 때',guest:'임시 운전원이 했을 때',watcher:'감시단이 했을 때'};
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

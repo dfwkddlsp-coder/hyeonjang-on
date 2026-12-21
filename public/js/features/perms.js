@@ -1,13 +1,13 @@
 // 현장ON — 설정 → 권한: 역할(관리자·사용자·장비운전원·임시 운전원)마다 세부 권한을 켜고 끔.
 // 운영자는 언제나 전부. 실제로 막는 곳은 서버(worker/lib/perms.js, policy.js) — 여기서는 공유 설정 perms만 고침
 'use strict';
-const PERM_ROLE_N={manager:'관리자',user:'사용자',driver:'운전원',guest:'임시'};
+const PERM_ROLE_N={manager:'관리자',user:'사용자',driver:'운전원',guest:'임시',watcher:'감시단'};
 async function loadPerms(){const box=$('#pmBox');if(!box)return;
   let r;try{r=await api('perms')}catch(x){box.innerHTML=`<div class="empty small">${h(navigator.onLine?x.message:'인터넷 연결이 필요합니다')}</div>`;return}
   let T=JSON.parse(JSON.stringify(r.table));
   const head=`<div class="pm-row pm-h"><span></span>${r.roles.map(k=>`<span>${PERM_ROLE_N[k]||k}</span>`).join('')}</div>`;
   const draw=()=>{const groups=[...new Set(r.defs.map(d=>d.group))];
-    box.innerHTML=groups.map(g=>`<div class="card"><b>${h(g)}</b>${head}${r.defs.filter(d=>d.group===g).map(d=>`<div class="pm-row"><div class="pm-l">${h(d.label)}${d.note?`<div class="small muted">${h(d.note)}</div>`:''}</div>${r.roles.map(k=>`<label class="pm-c" title="${PERM_ROLE_N[k]||k}">${swHtml(`data-pk="${d.k}" data-pr="${k}" aria-label="${h(d.label)} — ${PERM_ROLE_N[k]||k}"`,T[d.k][k],'sm')}</label>`).join('')}</div>`).join('')}</div>`).join('');
+    box.innerHTML=groups.map(g=>`<div class="card"><b>${h(g)}</b>${head}${r.defs.filter(d=>d.group===g).map(d=>`<div class="pm-row"><div class="pm-l">${h(d.label)}${d.note?`<div class="small muted">${h(d.note)}</div>`:''}</div>${r.roles.map(k=>`<label class="pm-c" title="${PERM_ROLE_N[k]||k}">${swHtml(`data-pk="${d.k}" data-pr="${k}"${((r.never||{})[k]||[]).includes(d.k)?' disabled title="감시단에게는 줄 수 없는 권한"':''} aria-label="${h(d.label)} — ${PERM_ROLE_N[k]||k}"`,T[d.k][k],'sm')}</label>`).join('')}</div>`).join('')}</div>`).join('');
     $$('[data-pk]',box).forEach(c=>c.onchange=()=>{
       if(c.checked&&c.dataset.pk==='set.perms'&&!confirm(`${PERM_ROLE_N[c.dataset.pr]} 모두에게 '권한 설정'을 줄까요?\n\n이 권한이 있으면 그 사람이 스스로 다른 권한을 늘릴 수 있습니다. (운영자 계정은 건드릴 수 없습니다)`)){c.checked=false;return}
       T[c.dataset.pk][c.dataset.pr]=c.checked;$('#pmSave').disabled=false})};

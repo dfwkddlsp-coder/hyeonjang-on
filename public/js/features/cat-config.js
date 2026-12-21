@@ -20,4 +20,4 @@ function catConfig(c,done){const t=catType(c);
         $$('[data-fx]',b).forEach(x=>x.onclick=()=>{F.splice(+x.dataset.fx,1);draw()})};
       draw();$('#ccAdd',b).onclick=()=>{F.push({id:uid(),l:'',t:'text'});draw();const ins=$$('[data-fl]',b);ins[ins.length-1].focus()};
       $('#ccOk',b).onclick=()=>{F=F.filter(f=>f.l.trim()).map(f=>({id:f.id,l:f.l.trim(),t:f.t,o:f.t==='sel'?(f.o||''):'',req:!!f.req}));if(!F.length)return toast('칸을 1개 이상 만드세요');c.fields=F;closeModal();done()}});return}
-  toast(t==='risk'?'위험성평가 설정(위험요인·설문 질문·번역)은 아래 「위험성평가」 칸에서 합니다':t==='photo'?'사진대지 형식(한 칸에 4장 / 1장)은 작성하는 사람이 기록마다 고릅니다':'PDF 문서함은 따로 구성할 것이 없습니다')}
+  toast(t==='watch'?'감시단 일지 설정(지적 항목·고위험 작업·날씨·근무시간·동)은 아래 「안전감시단 일지」 칸에서 합니다':t==='risk'?'위험성평가 설정(위험요인·설문 질문·번역)은 아래 「위험성평가」 칸에서 합니다':t==='photo'?'사진대지 형식(한 칸에 4장 / 1장)은 작성하는 사람이 기록마다 고릅니다':'PDF 문서함은 따로 구성할 것이 없습니다')}

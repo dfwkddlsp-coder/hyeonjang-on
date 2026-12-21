@@ -2,7 +2,7 @@
 import { HttpError, body, fail, json, now, uid } from '../lib/http.js';
 import { requirePerm } from '../lib/perms.js';
 import { requireUser } from '../lib/session.js';
-import { STORES, checkUpdate, checkWrite, permsOf, syncRowFilter, syncStoreFilter } from '../lib/policy.js';
+import { STORES, checkUpdate, checkWrite, permsOf, redactFor, syncRowFilter, syncStoreFilter } from '../lib/policy.js';
 import { extractBlobs, stampBase } from '../lib/storage.js';
 import { notify } from '../lib/push.js';
 
@@ -15,12 +15,16 @@ const MAX_STATEMENTS = 40; // free-plan D1 allows ~50 queries per request
 async function sync({ req, env, url }) {
   const u = await requireUser(req, env);
   const since = Number(url.searchParams.get('since') || 0);
-  const r = await env.DB.prepare(`SELECT store,id,data,deleted,updated_at FROM docs WHERE updated_at>? ${await syncStoreFilter(env, u)} ORDER BY updated_at LIMIT ?`)
+  const r = await env.DB.prepare(`SELECT store,id,data,deleted,updated_at,created_by FROM docs WHERE updated_at>? ${await syncStoreFilter(env, u)} ORDER BY updated_at LIMIT ?`)
     .bind(since, SYNC_PAGE + 1).all();
   const rows = r.results.slice(0, SYNC_PAGE);
-  const visible = rows.filter(await syncRowFilter(env, u));
+  /* 더는 볼 수 없게 된 줄(예: 장비 대장의 운전원 연락처가 바뀌어 남의 장비가 됨)은 '지움'으로 보내 기기에 남은 옛 사본을 치움.
+     안 보내면 폰은 옛 사본을 계속 '내 장비'로 보여 주고, 저장하면 서버가 '본인 장비만'으로 막음. 지움은 그 기기 사본만 지우고 서버 기록은 그대로 */
+  const ok = await syncRowFilter(env, u), cut = redactFor(u);
   return json({
-    docs: visible.map((d) => ({ store: d.store, id: d.id, deleted: !!d.deleted, updatedAt: d.updated_at, data: d.deleted ? null : JSON.parse(d.data) })),
+    docs: rows.map((d) => (d.deleted || ok(d)
+      ? { store: d.store, id: d.id, deleted: !!d.deleted, updatedAt: d.updated_at, data: d.deleted ? null : cut(d.store, JSON.parse(d.data)) }
+      : { store: d.store, id: d.id, deleted: true, updatedAt: d.updated_at, data: null })),
     cursor: rows.length ? rows[rows.length - 1].updated_at : since, // advance past hidden rows too
     more: r.results.length > SYNC_PAGE,
     perms: [...(await permsOf(env, u))],
@@ -121,12 +125,12 @@ function pushMessages(u, docs, prev) {
   for (const d of docs) {
     const x = d.data, isNew = !prev.get(d.store + '|' + d.id);
     if (d.store === 'violations' && isNew && !x.void)
-      add('violation', { title: `삼진아웃 ${x.level || ''}차 적발`, body: `${x.name || ''} (${x.company || ''}) · ${x.type || ''} — ${u.name}`, url: '/' });
+      add('violation', { title: x.req === 'wait' ? '삼진아웃 승인 요청' : `삼진아웃 ${x.level || ''}차 적발`, body: `${x.name || ''} (${x.company || ''}) · ${x.type || ''} — ${u.name}`, url: '/' });
     if (d.store === 'alcohol' && isNew && x.judge && x.judge !== '정상')
       add('alcohol', { title: `음주 ${x.judge}`, body: `${x.name || ''} (${x.company || ''}) ${x.refused ? '측정 거부' : (+x.value || 0).toFixed(3) + '%'} — ${u.name}`, url: '/' });
     if (d.store === 'eqchecks' && x.kind === 'week') {
       const bad = Object.values(x.marks || {}).some((a) => (a || []).includes('X'));
-      add('eqcheck', { title: `${x.track === 'drv' ? '운전원' : '관리자'} 장비점검 · ${x.type || ''}${x.plate ? `(${x.plate})` : ''}`, body: `${u.name} 저장${bad ? ' · ⚠ 부적합 있음' : ''}`, url: '/' });
+      add('eqcheck', { title: `${x.track === 'drv' ? '운전원' : x.track === 'wch' ? '감시단' : '관리자'} 장비점검 · ${x.type || ''}${x.plate ? `(${x.plate})` : ''}`, body: `${u.name} 저장${bad ? ' · ⚠ 부적합 있음' : ''}`, url: '/' });
     }
   }
   const out = [];
@@ -168,8 +172,23 @@ async function remove({ req, env }) {
   return json({ ok: true, updatedAt: t });
 }
 
+/* POST /api/alc/prev {pkey} → {bad, out} — 남의 음주 기록을 못 받는 사람(감시단)이 측정할 때 이전 적발 횟수만 알려 줌 (기록 내용은 안 줌) */
+async function alcPrev({ req, env }) {
+  await requirePerm(req, env, 'alc.add');
+  const b = await body(req), key = String(b.pkey || '');
+  if (!key) fail(400, '잘못된 요청');
+  const r = await env.DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(json_extract(data,'$.out'),0)) o FROM docs WHERE store='alcohol' AND deleted=0 AND json_extract(data,'$.pkey')=? AND COALESCE(json_extract(data,'$.void'),0) IN (0,'') AND COALESCE(json_extract(data,'$.retestOf'),'')='' AND COALESCE(json_extract(data,'$.badNo'),0)>0").bind(key).first();
+  /* 퇴출 여부(삼진아웃 3차·대장 퇴출 표시)도 예·아니오로만 — 감시단은 대장의 퇴출 칸을 못 받음 */
+  const norm = (x) => String(x ?? '').toLowerCase().replace(/[\s\n\r()（）\-_.·]/g, '');
+  const bw = await env.DB.prepare("SELECT json_extract(data,'$.name') n, json_extract(data,'$.company') c FROM docs WHERE store='workers' AND deleted=0 AND json_extract(data,'$.banned')=1").all();
+  const v3 = await env.DB.prepare("SELECT 1 FROM docs WHERE store='violations' AND deleted=0 AND json_extract(data,'$.pkey')=? AND json_extract(data,'$.level')=3 AND COALESCE(json_extract(data,'$.void'),0) IN (0,'') AND COALESCE(json_extract(data,'$.req'),'')='' LIMIT 1").bind(key).first();
+  const ban = !!v3 || (bw.results || []).some((w) => norm(w.n) + '|' + norm(w.c) === key);
+  return json({ bad: (r && r.n) || 0, out: !!(r && r.o), ban });
+}
+
 export default [
   ['GET', '/api/sync', sync],
+  ['POST', '/api/alc/prev', alcPrev],
   ['POST', '/api/docs', write],
   ['GET', '/api/rejects', listRejects],
   ['POST', '/api/docs/delete', remove],

@@ -80,7 +80,7 @@ function personPicker(host,onPick,opts={}){
 }
 function manualPerson(name,onPick){
   openModal('대상자 직접 입력',`<label class="f">성명 *</label><input class="inp" id="mpN" value="${h(name)}"><label class="f">소속업체 *</label>${comboHtml('mpC','company','','업체명 직접 입력')}<label class="f">직종</label>${comboHtml('mpJ','job','','직종 직접 입력')}
-  <label class="row" style="margin-top:12px"><input type="checkbox" id="mpAdd" checked style="width:22px;height:22px"> 근로자 관리대장에도 추가</label><div style="margin-top:14px"><button class="btn" id="mpOk" style="width:100%">확인</button></div>${companyDatalist()}`,b=>{
+  <label class="row" style="margin-top:12px;${can('workers.edit')?'':'display:none'}"><input type="checkbox" id="mpAdd" ${can('workers.edit')?'checked':''} style="width:22px;height:22px"> 근로자 관리대장에도 추가</label><div style="margin-top:14px"><button class="btn" id="mpOk" style="width:100%">확인</button></div>${companyDatalist()}`,b=>{
     bindCombos(b);
     $('#mpOk',b).onclick=async()=>{const p={name:$('#mpN').value.trim(),company:$('#mpC').value.trim(),job:$('#mpJ').value.trim()};
       if(!p.name||!p.company)return toast('성명과 소속업체를 입력하세요');

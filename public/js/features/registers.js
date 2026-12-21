@@ -7,10 +7,10 @@ R.workers=()=>{
   <div class="card"><div class="row">${can('file.excel')?'<label class="btn"><i class="i i-import"></i> 엑셀 불러오기<input type="file" accept=".xls,.xlsx,.csv" multiple hidden id="wf"></label>':''}<button class="btn ghost" id="wt">양식 다운로드</button><button class="btn ghost" id="wa"><i class="i i-plus"></i> 직접 추가</button><button class="btn line" id="wx">엑셀 저장</button></div>
   <div class="small muted" style="margin-top:8px">업체별 작성 양식을 여러 개 한 번에 올려도 됩니다. 같은 성명+생년월일은 자동 병합.</div></div>
   <div class="row" style="margin-bottom:10px"><input class="inp grow" id="wq" type="search" placeholder="성명 · 업체 · 직종" value="${h(q)}"><select class="inp" id="wc" style="width:auto;max-width:220px"><option value="">전체 업체</option>${comps.map(c=>`<option ${c===co?'selected':''}>${h(c)}</option>`).join('')}</select></div>
-  <div class="card list">${list.length?list.slice(0,400).map(w=>{const k=pkey(w.name,w.company);const n=strikesOf(k).length;const ban=isBanned(k);return `<div class="it" data-wid="${w.id}"><span class="dot ${ban?'d3':n?'d'+Math.min(n,3):'d0'}">${ban?'퇴출':n?n+'회':'—'}</span><div class="m"><b>${h(w.name)}</b> <span class="muted">${h(w.company||'')}</span>${vulnOf(w.name,w.company)?' <span class="badge bbad"><i class="i i-heart"></i> 취약</span>':''}<div class="small muted ell">${h(w.job||'')}${w.phone?' · '+h(w.phone):''}</div></div></div>`}).join('')+(list.length>400?`<div class="empty">${list.length-400}명 더 있음 — 검색으로 좁히세요</div>`:''):'<div class="empty">근로자 없음. 양식을 내려받아 작성 후 불러오세요.</div>'}</div>`;
+  <div class="card list">${list.length?list.slice(0,400).map(w=>{const k=pkey(w.name,w.company);const n=strikesOf(k).length;const ban=isBanned(k);return `<div class="it" data-wid="${w.id}"><span class="dot ${ban?'d3':n?'d'+Math.min(n,3):'d0'}">${ban?'퇴출':n?n+'회':'—'}</span><div class="m"><b>${h(w.name)}</b> <span class="muted">${h(w.company||'')}</span>${vulnOf(w.name,w.company)?' <span class="badge bbad"><i class="i i-heart"></i> 취약</span>':''}<div class="small muted ell">${isWatcher()?(w.inDate?'출역 '+h(w.inDate):''):h(w.job||'')+(w.phone?' · '+h(w.phone):'')}</div></div></div>`}).join('')+(list.length>400?`<div class="empty">${list.length-400}명 더 있음 — 검색으로 좁히세요</div>`:''):'<div class="empty">근로자 없음. 양식을 내려받아 작성 후 불러오세요.</div>'}</div>`;
   bindSearch('#wq',v=>R.workers.q=v,()=>R.workers());
   $('#wc').onchange=e=>{R.workers.co=e.target.value;R.workers()};
-  $('#wt').onclick=tplWorkers;$('#wx').onclick=()=>exportWorkers(list);$('#wa').onclick=()=>editWorker();
+  $('#wt').onclick=tplWorkers;$('#wx').onclick=()=>exportWorkers(list);$('#wa').onclick=()=>editWorker();if(isWatcher()){$('#wt').closest('.card').remove();$('#wq').placeholder='성명 · 업체'}
   if($('#wf'))$('#wf').onchange=e=>importDialog('workers',[...e.target.files]);bindItems();
 };
 /* ---------- 엑셀 불러오기 전 인식 결과 확인: 어느 열을 무엇으로 읽었는지 보여주고, 틀리거나 빠진 칸은 직접 고름 ---------- */
@@ -101,7 +101,7 @@ function showPersonHistory(k,name,company,w){
     $('#hs',b).onclick=()=>{closeModal();go('strike',{person:p})};
     $('#ha',b).onclick=()=>{closeModal();go('alcohol');alcForm(p)};
     const hv=$('#hv',b);if(hv)hv.onclick=()=>showVuln(vulnOf(name,company).id);
-    const he=$('#he',b);if(he)he.onclick=()=>editWorker(w.id);
+    const he=$('#he',b);if(he){he.onclick=()=>editWorker(w.id);if(isWatcher())he.remove()}
     bindItems(b);
   });
 }
@@ -164,7 +164,7 @@ R.equip=()=>{
   bindSearch('#eq',v=>R.equip.q=v,()=>R.equip());
   $$('[data-c]').forEach(b=>b.onclick=()=>{R.equip.cat=b.dataset.c;R.equip()});
   $$('[data-f]').forEach(b=>b.onclick=()=>{R.equip.f=b.dataset.f;R.equip.cat='';R.equip()});
-  $('#et').onclick=tplEquip;$('#ex').onclick=()=>exportEquip([...E].sort((a,b)=>(+a.no||999)-(+b.no||999))) /* 엑셀 저장은 화면 필터와 무관하게 반출 포함 전체 */;$('#ea').onclick=()=>editEquip();const ep=$('#eph');if(ep)ep.onclick=eqPhoneSync;const ea=$('#eacc');if(ea)ea.onclick=()=>eqPhoneSync(()=>bulkUsers(true));const ew=$('#ephW');if(ew)ew.onclick=()=>eqPhoneSync();
+  $('#et').onclick=tplEquip;$('#ex').onclick=()=>exportEquip([...E].sort((a,b)=>(+a.no||999)-(+b.no||999))) /* 엑셀 저장은 화면 필터와 무관하게 반출 포함 전체 */;$('#ea').onclick=()=>editEquip();if(isWatcher()){$('#et').closest('.card').remove();$('#eq').placeholder='장비명 · 업체 · 관리번호';const x=$('[data-f="exp"]');if(x)x.remove();const t=$('.tbl-wrap.pc-only');if(t)t.remove();const p=$('.card.list.ph-only');if(p)p.classList.remove('ph-only')}const ep=$('#eph');if(ep)ep.onclick=eqPhoneSync;const ea=$('#eacc');if(ea)ea.onclick=()=>eqPhoneSync(()=>bulkUsers(true));const ew=$('#ephW');if(ew)ew.onclick=()=>eqPhoneSync();
   if($('#ef'))$('#ef').onchange=e=>importDialog('equipment',[...e.target.files]);bindItems();
 };
 function showEquip(id){
@@ -176,7 +176,7 @@ function showEquip(id){
     const p={name:e.operator,company:e.company,job:'장비운전원',equip:e.type,plate:e.plate};const w=W.find(x=>pkey(x.name,x.company)===pkey(e.operator,e.company));if(w){p.job=w.job||p.job;p.workerId=w.id;p.helmet=w.helmet}
     const ea=$('#ea',b);if(ea)ea.onclick=()=>{closeModal();go('alcohol');alcForm(p)};
     const es=$('#es',b);if(es)es.onclick=()=>{closeModal();go('strike',{person:p})};
-    $('#ee',b).onclick=()=>editEquip(id);
+    $('#ee',b).onclick=()=>editEquip(id);if(isWatcher())$('#ee',b).remove();
   });
 }
 function editEquip(id){

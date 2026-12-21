@@ -3,9 +3,11 @@
 /* ---------- domain ---------- */
 const pkey=(name,company)=>norm(name)+'|'+norm(company);
 function inPeriod(dateStr){if(!S.periodMonths)return true;const d=new Date();d.setMonth(d.getMonth()-S.periodMonths);return dateStr>=ymd(d)}
-function strikesOf(key,excludeId){return V.filter(v=>!v.void&&v.pkey===key&&v.id!==excludeId&&inPeriod(v.date)).sort((a,b)=>a.at.localeCompare(b.at))}
+/* 차수에 세는 적발: 무효가 아니고 승인 대기·반려(req)가 아닌 것 */
+const vOn=v=>!v.void&&!v.req;
+function strikesOf(key,excludeId){return V.filter(v=>vOn(v)&&v.pkey===key&&v.id!==excludeId&&inPeriod(v.date)).sort((a,b)=>a.at.localeCompare(b.at))}
 function workerByKey(key){return W.find(w=>pkey(w.name,w.company)===key)}
-function isBanned(key){const w=workerByKey(key);return (w&&w.banned)||V.some(v=>!v.void&&v.pkey===key&&v.level===3)||A.some(a=>!a.void&&a.pkey===key&&a.out)}
+function isBanned(key){const w=workerByKey(key);return (w&&w.banned)||V.some(v=>vOn(v)&&v.pkey===key&&v.level===3)||A.some(a=>!a.void&&a.pkey===key&&a.out)}
 function judge(val,refused,isRetest){if(refused)return '측정거부';
   if(S.alcMode==='site'){if(val<S.alc.detect)return '정상';if(val<S.alc.day)return '오전 작업중지';return '당일 작업중지'}
   if(val>=S.alc.stop)return '작업금지';if(val>=S.alc.retest)return isRetest?'작업금지':'재측정';return '정상'}

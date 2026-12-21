@@ -2,9 +2,9 @@
 'use strict';
 /* ---------- storage ---------- */
 /* 기록 저장소 (IndexedDB object store = 서버 docs.store). 새 종류를 추가하면 여기와 아래 STORE·loadAll 배열만 */
-const STORE_NAMES=['workers','equipment','violations','alcohol','vuln','eqchecks','plans','records','schedule','risk','survey','survresp'];
+const STORE_NAMES=['workers','equipment','violations','alcohol','vuln','eqchecks','plans','records','schedule','risk','survey','survresp','watch'];
 const DB={db:null,
-  open(){return new Promise((res,rej)=>{const r=indexedDB.open('fieldsafety',8);
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('fieldsafety',9);
     r.onupgradeneeded=()=>{const d=r.result;STORE_NAMES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'})});if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv',{keyPath:'k'});if(!d.objectStoreNames.contains('outbox'))d.createObjectStore('outbox',{keyPath:'k'})};
     r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
   req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
@@ -14,8 +14,8 @@ const DB={db:null,
   del(s,id){return this.req(this.st(s,'readwrite').delete(id))},
   putMany(s,arr,clear){return new Promise((res,rej)=>{const t=this.db.transaction(s,'readwrite');const o=t.objectStore(s);if(clear)o.clear();arr.forEach(x=>o.put(x));t.oncomplete=res;t.onerror=()=>rej(t.error)})}
 };
-let W=[],E=[],V=[],A=[],VU=[],EC=[],PL=[],RC=[],SC=[],RK=[],SV=[],SR=[];/* RK 순회 위험성평가 · SV 설문 · SR 설문 응답 */
-const STORE={workers:()=>W,equipment:()=>E,violations:()=>V,alcohol:()=>A,vuln:()=>VU,eqchecks:()=>EC,plans:()=>PL,records:()=>RC,schedule:()=>SC,risk:()=>RK,survey:()=>SV,survresp:()=>SR};
+let W=[],E=[],V=[],A=[],VU=[],EC=[],PL=[],RC=[],SC=[],RK=[],SV=[],SR=[],WL=[];/* RK 순회 위험성평가 · SV 설문 · SR 설문 응답 */
+const STORE={workers:()=>W,equipment:()=>E,violations:()=>V,alcohol:()=>A,vuln:()=>VU,eqchecks:()=>EC,plans:()=>PL,records:()=>RC,schedule:()=>SC,risk:()=>RK,survey:()=>SV,survresp:()=>SR,watch:()=>WL};
 function memPut(store,obj){const arr=STORE[store]();const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj)}
 function memDel(store,id){const arr=STORE[store]();const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1)}
 /* 서버 모드: 기기에 먼저 저장 → 전송 대기함(outbox) → 연결되면 서버로. 인터넷이 없어도 입력은 계속 됩니다 */
@@ -37,6 +37,7 @@ const DEF={
   vulnScope:'admin',
   homeLayout:[{k:'eqcheck',wide:true},{k:'strike'},{k:'alcohol'},{k:'workers'},{k:'equip'},{k:'vuln'},{k:'d_plans'}],
   docCats:[{k:'plans',name:'현장 운영안',scope:'all'}],forms:{},
+  watch:{},/* 안전감시단 일지: 지적 항목·고위험 작업·날씨·근무시간·동 — 비어 있으면 features/watch.js 기본값 */
   risk:{},/* 위험성평가: 위험요인 빠른 선택·설문 질문·번역 — 비어 있으면 core/risk-calc.js 기본값 */
   /* 안내 봇(안전온): 인사말({이름} = 로그인한 사람), 자주 묻는 질문(drv = 장비운전원에게도 보임), AI 참고 안내문 */
   guide:{name:'안전온',greet:'안녕하세요, {이름}님!\n현장ON 안내를 맡은 안전온입니다. 궁금한 걸 눌러 보세요.',aiOn:true,aiDay:300,aiText:'',faqs:[

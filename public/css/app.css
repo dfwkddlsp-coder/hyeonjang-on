@@ -432,7 +432,7 @@ body:has(input:focus,textarea:focus,select:focus) .gb-fab{display:none} /* 입�
 .set-wrap.wide.nav-open .set-nav{visibility:visible;position:sticky;top:64px;align-self:start}
 body:has(.set-dim.on) .gb-fab{display:none} /* 설정 메뉴가 열려 있으면 캐릭터 버튼 숨김 */
 /* 설정 → 권한: 이름 + 역할 4칸 */
-.pm-row{display:grid;grid-template-columns:1fr repeat(4,50px);align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.pm-row{display:grid;grid-template-columns:1fr repeat(5,44px);align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
 .pm-row.pm-h{border-top:0;padding:6px 0 2px;font-size:12px;color:var(--sub);text-align:center}
 .pm-l{min-width:0;font-size:14px;line-height:1.35}
 .pm-c{display:flex;justify-content:center}
@@ -712,3 +712,68 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .s-m small{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s-n{flex:none;font-size:13px;color:var(--sub)}
 .s-chev{flex:none;width:7px;height:7px;border-right:2px solid var(--sub);border-top:2px solid var(--sub);transform:rotate(45deg);margin-right:4px}
+/* 나눔고딕 Bold: PC에 깔려 있으면 그 글꼴, 없으면 ExtraBold 파일 (안전감시단 일지 출력) */
+@font-face{font-family:"HJNanum";font-weight:700;src:local("NanumGothicOTFBold"),local("나눔고딕OTF Bold"),local("NanumGothicBold"),local("나눔고딕 Bold"),url("../vendor/fonts/NanumGothic-ExtraBold.ttf") format("truetype");font-display:swap}
+/* 안전감시단 일지 — 화면 */
+.wl-fix{background:var(--chip);box-shadow:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}
+.wl-fix span{color:var(--sub);margin-right:6px}
+.wl-fix>div:first-child{grid-column:1/-1}
+.wl-blk{background:var(--chip);box-shadow:none;padding:12px;margin:0 0 8px;cursor:pointer}
+.wl-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wl-pic{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--bg)}
+.wl-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.wl-tag{position:absolute;top:6px;left:6px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+.wl-tag.k{background:#0A7CFF}
+.wl-ln{font-size:13px;margin-top:4px;line-height:1.35}
+.wl-tx{background:var(--card);border-radius:10px;padding:2px 10px;font-size:13px;line-height:1.35}
+.wl-tx>div{padding:6px 0}.wl-tx>div+div{border-top:1px solid var(--line)}
+.wl-pill{flex:1;text-align:center;border-radius:10px;padding:10px 0;font-weight:700;background:#fdecea;color:var(--bad)}
+.wl-pill.ok{background:#e6f0ff;color:#0A7CFF}
+.wl-box{background:var(--chip);box-shadow:none;padding:12px;margin:16px 0 0}
+.wl-box.k{background:#e6f0ff}.wl-box.k>b{color:#0A7CFF}
+.wl-box+.wl-box{margin-top:8px}
+.btn.wl-x{flex:none;width:44px;min-width:0;padding:0}
+/* 안전감시단 일지 — 출력 (A4 한 장, 나눔고딕: 제목 ExtraBold · 칸 머리·항목 Bold · 본문 Regular) */
+.doc.wl{font-family:"HJNanum","Malgun Gothic",sans-serif;font-weight:400;font-size:8.6pt;color:#1c1c1a;height:256mm;display:flex;flex-direction:column}
+.doc.wl>*{flex-shrink:0}
+.doc.wl table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
+.doc.wl th,.doc.wl td{border:.4pt solid #8f8a80;padding:0 1.5mm;vertical-align:middle;line-height:1.35;font-size:8.6pt;overflow:hidden;width:auto}
+.doc.wl th{background:#f4f2ee;font-weight:700;white-space:nowrap;text-align:center}
+.doc.wl .fr{outline:.9pt solid #1c1c1a;outline-offset:-.45pt}
+.doc.wl .c{text-align:center}
+.doc.wl b{font-weight:700}
+.doc.wl .head{position:relative;height:20mm;margin-bottom:2.4mm}
+.doc.wl h1{position:absolute;left:0;right:40mm;top:0;bottom:0;margin:0;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:.3em}
+.doc.wl .appr{position:absolute;right:0;top:0;width:38.6mm}
+.doc.wl .appr th{height:5mm;font-size:8pt}
+.doc.wl .appr td{height:15mm;text-align:center;font-size:8pt;color:#6e6b64;position:relative}
+.doc.wl .appr td img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:11mm;max-width:17mm;mix-blend-mode:multiply}
+.doc.wl .info th,.doc.wl .info td{height:6.4mm}
+.doc.wl .info th.tall{height:9.6mm}
+.doc.wl .chk{display:inline-block;margin-right:2.4mm;white-space:nowrap}
+.doc.wl .sec{font-weight:800;font-size:9.8pt;margin:2.8mm 0 1.2mm;display:flex;align-items:center;gap:1.6mm}
+.doc.wl .sec::before{content:'';width:1.4mm;height:3.4mm;background:#1c1c1a}
+.doc.wl .T thead th{height:6mm}
+.doc.wl .T tr.blk>td{padding:0;vertical-align:top}
+.doc.wl .T tr.blk+tr.blk>td{border-top:.9pt solid #1c1c1a}
+.doc.wl .T tr.blk>td{position:relative}
+.doc.wl .cell{display:flex;flex-direction:column;position:absolute;inset:0}
+.doc.wl .img{flex:1;background:#e9e6e0;position:relative;overflow:hidden}
+.doc.wl .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.doc.wl .img i{position:absolute;top:1.4mm;left:1.4mm;font-style:normal;background:#1c1c1a;color:#fff;font-size:7.4pt;font-weight:700;padding:.4mm 1.6mm;border-radius:1mm}
+.doc.wl .img i.k{background:#0A7CFF}
+.doc.wl .txt{height:9.4mm;flex:none;border-top:.4pt solid #8f8a80;padding:1mm 1.5mm 0;font-size:8.2pt;line-height:1.4;overflow:hidden}
+.doc.wl .T tr.blk>td.kind{padding:0 1mm;text-align:center;vertical-align:middle}
+.doc.wl .kind .am{display:block;font-size:7.4pt;font-weight:700;color:#6e6b64;margin-bottom:1mm}
+.doc.wl .kind b{display:block;font-size:9.6pt;font-weight:800;margin-bottom:1.4mm}
+.doc.wl .kind small{display:block;color:#6e6b64;font-size:7.4pt;line-height:1.45}
+.doc.wl .T tr.blk>td.act{text-align:center;vertical-align:middle;font-weight:700}
+.doc.wl .fix{color:#0A7CFF}.doc.wl .stop{color:#b4362a}
+.doc.wl .T tr.blk>td.subw{padding:0}
+.doc.wl .sub td{border:0;border-left:.4pt solid #8f8a80;border-top:.4pt solid #8f8a80;font-size:8.1pt;line-height:1.2}
+.doc.wl .sub tr:first-child td{border-top:0}.doc.wl .sub td:first-child{border-left:0}
+.doc.wl .sub .capr td{background:#f4f2ee;font-size:7.8pt;color:#6e6b64}
+.doc.wl .sub .capr b{color:#1c1c1a}
+.doc.wl .sub td.k,.doc.wl .sub td.a{text-align:center;font-weight:700}
+.doc.wl .note td{height:14mm;vertical-align:top;padding-top:1.3mm;line-height:1.5}
+.doc.wl .foot{margin-top:auto;padding-top:1.4mm;font-size:7.2pt;color:#6e6b64;display:flex;justify-content:space-between}

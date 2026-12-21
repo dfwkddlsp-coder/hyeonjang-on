@@ -19,7 +19,7 @@ R.records=()=>{
     const ah=['NO','측정일시','소속/업체명','직종','성명','장비','차량번호','측정결과(%)','판정','조치사항','측정인','사후조치','확인서','비고'];
     XLSX.utils.book_append_sheet(wb,sheet([[`음주측정 기록 (${from} ~ ${to})`],['현장명 :',S.site],ah,...as.sort((a,b)=>a.at.localeCompare(b.at)).map((a,i)=>[i+1,fmtDT(a.at),a.company,a.job,a.name+(a.retestOf?' (재측정)':''),a.equip,a.plate,a.refused?'거부':a.value.toFixed(3),a.judge,a.action,a.measurer,a.follow||'',a.notice?'작성':'',a.void?'무효: '+a.void.reason:''])],[5,16,16,10,12,14,12,10,9,22,10,24,7,14],['A1:N1']),'음주측정');
     download(wb,`안전관리기록_${from}_${to}.xlsx`)};
-  $('#rp').onclick=()=>{const pages=[...vs.filter(v=>!v.void).map(docViolation),...as.filter(a=>a.notice&&!a.void).map(docAlcohol)];if(!pages.length)return toast('출력할 확인서 없음');printPages(pages)};
+  $('#rp').onclick=()=>{const pages=[...vs.filter(vOn).map(docViolation),...as.filter(a=>a.notice&&!a.void).map(docAlcohol)];if(!pages.length)return toast('출력할 확인서 없음');printPages(pages)};
   if($('#bk'))$('#bk').onclick=()=>{const blob=new Blob([JSON.stringify({app:'fieldsafety',v:1,at:nowLocal(),settings:S,...Object.fromEntries(STORE_NAMES.map(s=>[s,STORE[s]()]))})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`현장ON_백업_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   if($('#rs'))$('#rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='fieldsafety')throw 0;
     if(!confirm(`백업(${d.at})을 복원합니다.\n같은 ID 기록은 덮어쓰고, 없는 기록은 추가합니다. 계속할까요?`))return;
