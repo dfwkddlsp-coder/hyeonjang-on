@@ -48,18 +48,29 @@ const isMine=e=>!!S.inspector&&norm(e.manager)===norm(S.inspector);
    기록이 따로라 한쪽이 체크한 것이 다른 쪽 점검표에 뜨지 않음. tr을 안 주면 내 쪽 */
 /* 감시단 점검(wch)은 셋째 쪽: 관리자·운전원 점검과 따로 기록하고, 출력도 따로 (보통 출력에는 안 나옴) */
 const myTrack=()=>can('eq.mgr')?'mgr':can('eq.drv')?'drv':can('eq.wch')?'wch':'mgr'; // 관리자 점검을 못 하면 운전원 → 감시단 쪽
-const EQ_TR_N={mgr:'관리자 점검',drv:'운전원 점검',wch:'감시단 점검'};
+/* 점검 쪽마다 다른 것은 이 표 한 곳에서: n 이름 · who 점검자 호칭 · ph 사진 보기 제목 · wk/wp 주간 점검표·사진 id 앞글자 · dp 있으면 사진은 매일(일간) id 앞글자.
+   앞글자를 바꾸면 서버 감시단 규칙(worker/lib/watcher.js WCH_ID)도 같이 */
+const EQ_TRACK={
+  mgr:{n:'관리자 점검',who:'전담관리자',ph:'주간',wk:'wk',wp:'wp'},
+  drv:{n:'운전원 점검',who:'운전원',ph:'운전원',wk:'wkd',wp:'wpd'},
+  wch:{n:'감시단 점검',who:'감시단',ph:'감시단',wk:'wkw',wp:'wpw',dp:'wdw'}};
+const eqTr=tr=>EQ_TRACK[tr||myTrack()]||EQ_TRACK.mgr;
+const EQ_TR_N=Object.fromEntries(Object.entries(EQ_TRACK).map(([k,v])=>[k,v.n]));
 const eqCanCheck=()=>can('eq.mgr')||can('eq.drv')||can('eq.wch'); // 둘 다 없으면 점검표·사진은 보기만 (저장해도 서버가 거절하므로 버튼을 안 보임)
-const weekRecId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wkd':tr==='wch'?'wkw':'wk'}-${eid}-${mon}`;
-const weekPhotoId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wpd':tr==='wch'?'wpw':'wp'}-${eid}-${mon}`;
+const weekRecId=(eid,mon,tr)=>`${eqTr(tr).wk}-${eid}-${mon}`;
+const weekPhotoId=(eid,mon,tr)=>`${eqTr(tr).wp}-${eid}-${mon}`;
 const eqWeekRec=(eid,mon,tr)=>EC.find(c=>c.id===weekRecId(eid,mon,tr)&&!c.void);
 const eqWeekPhoto=(eid,mon,tr)=>EC.find(c=>c.id===weekPhotoId(eid,mon,tr)&&!c.void);
 /* 감시단 사진은 주 1회가 아니라 매일: 장비·날짜마다 한 기록 (wdw-<장비>-<날짜>) */
-const eqDaily=tr=>(tr||myTrack())==='wch';
-const dayPhotoId=(eid,ds)=>`wdw-${eid}-${ds}`;
-const eqDayPhoto=(eid,ds)=>EC.find(c=>c.id===dayPhotoId(eid,ds)&&!c.void);
+const eqDaily=tr=>!!eqTr(tr).dp;
+const dayPhotoId=(eid,ds,tr='wch')=>`${eqTr(tr).dp}-${eid}-${ds}`;
+const eqDayPhoto=(eid,ds,tr='wch')=>EC.find(c=>c.id===dayPhotoId(eid,ds,tr)&&!c.void);
 /** 그 주의 일간 사진 기록들 (날짜순) */
-const eqDayPhotos=(eid,mon)=>weekDays(mon).map(d=>eqDayPhoto(eid,d)).filter(Boolean);
+const eqDayPhotos=(eid,mon,tr='wch')=>weekDays(mon).map(d=>eqDayPhoto(eid,d,tr)).filter(Boolean);
+/** 사진 기록 하나 — 일간 쪽이면 그 날(day), 아니면 그 주(mon). 화면·출력은 이것으로 주기를 몰라도 됨 */
+const eqPhotoOf=(eid,mon,tr,day)=>eqDaily(tr)?eqDayPhoto(eid,day,tr||myTrack()):eqWeekPhoto(eid,mon,tr);
+/** 저장할 사진 기록의 id·종류·날짜 칸 */
+const eqPhotoKey=(eid,mon,tr,day)=>eqDaily(tr)?{id:dayPhotoId(eid,day,tr),kind:'dayPhoto',date:day}:{id:weekPhotoId(eid,mon,tr),kind:'weekPhoto'};
 /* 예전 방식(하루 1건) 기록도 같이 읽음 */
 const eqLegacyDay=(eid,ds)=>EC.filter(c=>!c.kind&&c.equipId===eid&&c.date===ds&&!c.void).sort((a,b)=>(b.created||'').localeCompare(a.created||''))[0];
 /* 특정 날짜 칸의 표시: 'O' 양호 · 'X' 불량 있음 · 'P' 일부만 체크 · 'R' 휴무(전부 해당없음) · '' 미점검 */

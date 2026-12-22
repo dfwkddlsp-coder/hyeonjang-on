@@ -35,7 +35,7 @@ R.eqcheck=()=>{
   const list=wk.filter(e=>(f!=='mine'||isMine(e))&&(f!=='todo'||(!e.outDate&&!eqDayMark(e.id,t)))&&(!q||norm([e.type,e.plate,e.company,e.manager,e.operator].join(' ')).includes(norm(q))))
     .sort((a,b)=>(isMine(b)-isMine(a))||(+a.no||999)-(+b.no||999));
   const done=inUse.filter(e=>eqDayMark(e.id,t)).length,mine=inUse.filter(isMine),mineTodo=mine.filter(e=>!eqDayMark(e.id,t));
-  const dailyPh=eqDaily(),phDone=wk.filter(e=>{const p=dailyPh?eqDayPhoto(e.id,t):eqWeekPhoto(e.id,mon);return p&&(p.photos||[]).length>=eqSlots(e).length}).length; // 감시단은 오늘 사진
+  const dailyPh=eqDaily(),phDone=wk.filter(e=>{const p=eqPhotoOf(e.id,mon,null,t);return p&&(p.photos||[]).length>=eqSlots(e).length}).length; // 감시단은 오늘 사진
   const future=mon>weekMon(t),drv=!can('equip.view'),wch=myTrack()==='wch',seeW=can('eq.wch')||can('eq.other'),prt=can('print'); // 모든 장비를 못 보면(운전원) 필터·검색 없이 본인 장비만
   V$().innerHTML=`<div class="row" style="justify-content:space-between"><h1>장비 점검</h1>${!can('equip.add')?'':'<button class="btn sm" id="eqAdd"><i class="i i-plus"></i> 장비 추가</button>'}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn sm line" id="wPrev">◀</button><div class="grow" style="text-align:center"><b>${weekLabel(mon)}</b><div class="small muted">${md(days[0])} ~ ${md(days[5])}</div></div><button class="btn sm line" id="wNext">▶</button>${mon!==weekMon(t)?'<button class="btn sm ghost" id="wNow">이번 주</button>':''}</div>

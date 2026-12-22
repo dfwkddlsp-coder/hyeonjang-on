@@ -17,7 +17,7 @@ function eqPrintChoose(list,mon,title){
     $$('[data-pk]',b).forEach(x=>x.onclick=()=>{const o=opt.find(y=>y.k===x.dataset.pk);closeModal();printPages(o.pg)})});
 }
 
-function docEqWeek(e,mon,tr='mgr'){const drvT=tr==='drv',wchT=tr==='wch',who=drvT?'운전원':'감시단';
+function docEqWeek(e,mon,tr='mgr'){const drvT=tr==='drv',wchT=tr==='wch',who=eqTr(tr).who;
   const days=weekDays(mon),w=eqWeekRec(e.id,mon,tr),legacy=days.map(d=>tr!=='mgr'?null:eqLegacyDay(e.id,d));
   const its=eqWeekItems(e,w),titles=its.map(i=>i.t);
   const val=(t,i)=>{const v=w&&w.marks&&w.marks[t]?w.marks[t][i]:'';if(v)return v;const c=legacy[i];const it=c&&c.items.find(x=>x.t===t);return it?it.v:''};
@@ -31,7 +31,7 @@ function docEqWeek(e,mon,tr='mgr'){const drvT=tr==='drv',wchT=tr==='wch',who=drv
   return `<div class="doc eqw">${done?stampHtml('doc'):''}<h1>${drvT||wchT?(FT('eqTitle').includes('전담관리자')?FT('eqTitle').replace('전담관리자',who):FT('eqTitle')+` (${who} 점검)`):FT('eqTitle')}</h1>
   <div class="eqf"><div><span>■ 소속협력사 :</span><u>${h(e.company||'')}</u></div>
     <div><span>■ 장비종류 :</span><u>${h(e.type||'')}${eqFormOf(e)?` (${h(w&&w.form||eqFormName(e))} 양식)`:''}</u><span style="margin-left:6mm">■ 장비번호 :</span><u>${h(e.plate||'')}</u><span class="wl">${weekLabel(mon)}</span></div>
-    <div><span>■ ${drvT?'운전원':wchT?'감시단':'장비 전담관리자'} :</span><u>${h(w&&w.inspector||(drvT?e.operator:wchT?'':e.manager)||'')}</u><span class="sg">(서명)${sigSrc?`<img src="${sigSrc}">`:''}</span></div></div>
+    <div><span>■ ${tr==='mgr'?'장비 전담관리자':eqTr(tr).who} :</span><u>${h(w&&w.inspector||(drvT?e.operator:wchT?'':e.manager)||'')}</u><span class="sg">(서명)${sigSrc?`<img src="${sigSrc}">`:''}</span></div></div>
   <table class="grid6"><colgroup><col style="width:46%">${days.map(()=>'<col style="width:9%">').join('')}</colgroup>
   <tr><th class="it">점 검 항 목</th>${days.map((d,i)=>`<th>${WD6[i]}<br>( ${md(d)} )</th>`).join('')}</tr>
   ${titles.map((t,r)=>`<tr style="height:${rowH}mm"><td class="it">${r+1}. ${h(t)}${its[r].d?`<div class="md">${h(its[r].d)}</div>`:''}</td>${days.map((d,i)=>`<td class="mk">${sym(val(t,i))}</td>`).join('')}</tr>`).join('')}
@@ -44,7 +44,7 @@ function docEqWeek(e,mon,tr='mgr'){const drvT=tr==='drv',wchT=tr==='wch',who=drv
 function eqPhotoBlocks(list,mon,tr='mgr'){const drvT=tr==='drv',tag=tr==='mgr'?'':' · '+EQ_TR_N[tr];
   const out=[],label=weekLabel(mon),days=weekDays(mon);
   for(const e of list){
-    if(eqDaily(tr))for(const r of eqDayPhotos(e.id,mon)){const order=eqSlots(e).map(s=>s.t),ph=(r.photos||[]).slice().sort((a,b)=>order.indexOf(a.slot)-order.indexOf(b.slot)); // 감시단: 날마다
+    if(eqDaily(tr))for(const r of eqDayPhotos(e.id,mon,tr)){const order=eqSlots(e).map(s=>s.t),ph=(r.photos||[]).slice().sort((a,b)=>order.indexOf(a.slot)-order.indexOf(b.slot)); // 감시단: 날마다
       for(let i=0;i<ph.length;i+=4)out.push({date:dayLabel(r.date),content:eqName(e)+tag,photos:ph.slice(i,i+4).map(p=>({src:p.src,cap:p.cap||p.slot||''}))})}
     const wp=eqWeekPhoto(e.id,mon,tr);
     const order=eqSlots(e).map(s=>s.t);
