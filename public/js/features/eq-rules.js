@@ -54,6 +54,12 @@ const weekRecId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wkd':tr==='wch'?'wkw':'wk
 const weekPhotoId=(eid,mon,tr=myTrack())=>`${tr==='drv'?'wpd':tr==='wch'?'wpw':'wp'}-${eid}-${mon}`;
 const eqWeekRec=(eid,mon,tr)=>EC.find(c=>c.id===weekRecId(eid,mon,tr)&&!c.void);
 const eqWeekPhoto=(eid,mon,tr)=>EC.find(c=>c.id===weekPhotoId(eid,mon,tr)&&!c.void);
+/* 감시단 사진은 주 1회가 아니라 매일: 장비·날짜마다 한 기록 (wdw-<장비>-<날짜>) */
+const eqDaily=tr=>(tr||myTrack())==='wch';
+const dayPhotoId=(eid,ds)=>`wdw-${eid}-${ds}`;
+const eqDayPhoto=(eid,ds)=>EC.find(c=>c.id===dayPhotoId(eid,ds)&&!c.void);
+/** 그 주의 일간 사진 기록들 (날짜순) */
+const eqDayPhotos=(eid,mon)=>weekDays(mon).map(d=>eqDayPhoto(eid,d)).filter(Boolean);
 /* 예전 방식(하루 1건) 기록도 같이 읽음 */
 const eqLegacyDay=(eid,ds)=>EC.filter(c=>!c.kind&&c.equipId===eid&&c.date===ds&&!c.void).sort((a,b)=>(b.created||'').localeCompare(a.created||''))[0];
 /* 특정 날짜 칸의 표시: 'O' 양호 · 'X' 불량 있음 · 'P' 일부만 체크 · 'R' 휴무(전부 해당없음) · '' 미점검 */

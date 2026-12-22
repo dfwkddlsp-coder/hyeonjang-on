@@ -3,14 +3,15 @@
 R.workers=()=>{
   const q=R.workers.q||'',co=R.workers.co||'';const comps=[...new Set(W.map(w=>w.company).filter(Boolean))].sort();
   const list=W.filter(w=>(!co||w.company===co)&&(!q||norm([w.name,w.company,w.job,w.helmet,w.phone,w.birth].join(' ')).includes(norm(q)))).sort((a,b)=>(a.company||'').localeCompare(b.company||'')||a.name.localeCompare(b.name));
+  const wt=isWatcher(); // 감시단: 성명·업체·출역일만 받고 대장은 못 고침 → 도구 줄 없음
   V$().innerHTML=`<h1>근로자 관리대장 <span class="badge">${W.length}명</span></h1>
-  <div class="card"><div class="row">${can('file.excel')?'<label class="btn"><i class="i i-import"></i> 엑셀 불러오기<input type="file" accept=".xls,.xlsx,.csv" multiple hidden id="wf"></label>':''}<button class="btn ghost" id="wt">양식 다운로드</button><button class="btn ghost" id="wa"><i class="i i-plus"></i> 직접 추가</button><button class="btn line" id="wx">엑셀 저장</button></div>
-  <div class="small muted" style="margin-top:8px">업체별 작성 양식을 여러 개 한 번에 올려도 됩니다. 같은 성명+생년월일은 자동 병합.</div></div>
-  <div class="row" style="margin-bottom:10px"><input class="inp grow" id="wq" type="search" placeholder="성명 · 업체 · 직종" value="${h(q)}"><select class="inp" id="wc" style="width:auto;max-width:220px"><option value="">전체 업체</option>${comps.map(c=>`<option ${c===co?'selected':''}>${h(c)}</option>`).join('')}</select></div>
+  ${wt?'':`<div class="card"><div class="row">${can('file.excel')?'<label class="btn"><i class="i i-import"></i> 엑셀 불러오기<input type="file" accept=".xls,.xlsx,.csv" multiple hidden id="wf"></label>':''}<button class="btn ghost" id="wt">양식 다운로드</button><button class="btn ghost" id="wa"><i class="i i-plus"></i> 직접 추가</button><button class="btn line" id="wx">엑셀 저장</button></div>
+  <div class="small muted" style="margin-top:8px">업체별 작성 양식을 여러 개 한 번에 올려도 됩니다. 같은 성명+생년월일은 자동 병합.</div></div>`}
+  <div class="row" style="margin-bottom:10px"><input class="inp grow" id="wq" type="search" placeholder="${wt?'성명 · 업체':'성명 · 업체 · 직종'}" value="${h(q)}"><select class="inp" id="wc" style="width:auto;max-width:220px"><option value="">전체 업체</option>${comps.map(c=>`<option ${c===co?'selected':''}>${h(c)}</option>`).join('')}</select></div>
   <div class="card list">${list.length?list.slice(0,400).map(w=>{const k=pkey(w.name,w.company);const n=strikesOf(k).length;const ban=isBanned(k);return `<div class="it" data-wid="${w.id}"><span class="dot ${ban?'d3':n?'d'+Math.min(n,3):'d0'}">${ban?'퇴출':n?n+'회':'—'}</span><div class="m"><b>${h(w.name)}</b> <span class="muted">${h(w.company||'')}</span>${vulnOf(w.name,w.company)?' <span class="badge bbad"><i class="i i-heart"></i> 취약</span>':''}<div class="small muted ell">${isWatcher()?(w.inDate?'출역 '+h(w.inDate):''):h(w.job||'')+(w.phone?' · '+h(w.phone):'')}</div></div></div>`}).join('')+(list.length>400?`<div class="empty">${list.length-400}명 더 있음 — 검색으로 좁히세요</div>`:''):'<div class="empty">근로자 없음. 양식을 내려받아 작성 후 불러오세요.</div>'}</div>`;
   bindSearch('#wq',v=>R.workers.q=v,()=>R.workers());
   $('#wc').onchange=e=>{R.workers.co=e.target.value;R.workers()};
-  $('#wt').onclick=tplWorkers;$('#wx').onclick=()=>exportWorkers(list);$('#wa').onclick=()=>editWorker();if(isWatcher()){$('#wt').closest('.card').remove();$('#wq').placeholder='성명 · 업체'}
+  if(!wt){$('#wt').onclick=tplWorkers;$('#wx').onclick=()=>exportWorkers(list);$('#wa').onclick=()=>editWorker()}
   if($('#wf'))$('#wf').onchange=e=>importDialog('workers',[...e.target.files]);bindItems();
 };
 /* ---------- 엑셀 불러오기 전 인식 결과 확인: 어느 열을 무엇으로 읽었는지 보여주고, 틀리거나 빠진 칸은 직접 고름 ---------- */
@@ -94,14 +95,14 @@ function showWorker(id){const w=W.find(x=>x.id===id);if(w)showPersonHistory(pkey
 function showPersonHistory(k,name,company,w){
   w=w||workerByKey(k);const vs=V.filter(v=>v.pkey===k).sort((a,b)=>b.at.localeCompare(a.at));const as=A.filter(a=>a.pkey===k).sort((a,b)=>b.at.localeCompare(a.at));const n=strikesOf(k).length;
   openModal(`${name} · ${company}`,`<div class="who" style="margin-bottom:12px"><span class="dot ${isBanned(k)?'d3':n?'d'+Math.min(n,3):'d0'}" style="width:60px;height:60px;font-size:16px">${isBanned(k)?'퇴출':n+'회'}</span><div style="flex:1">${w?`<dl class="kv">${Object.entries(WORKER_LABEL).filter(([f])=>w[f]).map(([f,l])=>`<dt>${l}</dt><dd>${f==='phone'?`<a href="tel:${h(w[f])}">${h(w[f])}</a>`:h(w[f])}</dd>`).join('')}</dl>`:'<span class="muted">근로자 대장에 없음</span>'}${vulnBadge(name,company)}</div></div>
-   <div class="row" style="margin-bottom:12px"><button class="btn" id="hs"><i class="i i-alert"></i> 적발 등록</button><button class="btn" id="ha"><i class="i i-alcohol"></i> 음주측정</button>${vulnOf(name,company)?'<button class="btn" id="hv"><i class="i i-heart"></i> 취약근로자</button>':''}${w?'<button class="btn line" id="he">정보 수정</button>':''}</div>
+   <div class="row" style="margin-bottom:12px"><button class="btn" id="hs"><i class="i i-alert"></i> 적발 등록</button><button class="btn" id="ha"><i class="i i-alcohol"></i> 음주측정</button>${vulnOf(name,company)?'<button class="btn" id="hv"><i class="i i-heart"></i> 취약근로자</button>':''}${w&&!isWatcher()?'<button class="btn line" id="he">정보 수정</button>':''}</div>
    <h2>삼진아웃 이력 (${vs.length})</h2><div class="card list">${vs.length?vs.map(vItem).join(''):'<div class="empty">없음</div>'}</div>
    <h2>음주측정 이력 (${as.length})</h2><div class="card list">${as.length?as.slice(0,30).map(alcItem).join(''):'<div class="empty">없음</div>'}</div>`,b=>{
     const p={name,company,job:w?w.job:'',helmet:w?w.helmet:'',workerId:w?w.id:''};
     $('#hs',b).onclick=()=>{closeModal();go('strike',{person:p})};
     $('#ha',b).onclick=()=>{closeModal();go('alcohol');alcForm(p)};
     const hv=$('#hv',b);if(hv)hv.onclick=()=>showVuln(vulnOf(name,company).id);
-    const he=$('#he',b);if(he){he.onclick=()=>editWorker(w.id);if(isWatcher())he.remove()}
+    const he=$('#he',b);if(he)he.onclick=()=>editWorker(w.id);
     bindItems(b);
   });
 }
@@ -151,32 +152,33 @@ R.equip=()=>{
   const list=base.filter(e=>(!cat||eqCat(e.type)===cat)&&(!q||norm(Object.values(e).join(' ')).includes(norm(q)))).sort((a,b)=>(+a.no||999)-(+b.no||999));
   const pc=can('equip.add')&&can('equip.view')?eqPhoneCheck():{n:0};
   const outTag=e=>e.outDate?`<span class="badge">반출 ${h(e.outDate)}</span> `:'';
+  const wt=isWatcher(); // 감시단: 장비명·차량번호·운전원 이름·업체·관리번호·반입·반출일만 → 도구 줄·서류 필터·PC 표 없음
   V$().innerHTML=`<h1>장비 관리대장 <span class="badge">${inN}대</span>${outN&&f!=='out'&&f!=='all'?` <span class="small muted">반출 ${outN}대 숨김</span>`:''}</h1>
   ${pc.n?`<div class="card" style="border:1.5px solid var(--bad)"><b style="color:var(--bad)">운전원 연락처 확인 필요 ${pc.n}건</b><div class="small" style="margin:4px 0 8px">${[pc.chg.length&&`근로자 대장과 다름 ${pc.chg.length}`,pc.dup.length&&`같은 번호에 다른 이름 ${pc.dup.length}`,pc.bad.length&&`번호 없음·형식 이상 ${pc.bad.length}`].filter(Boolean).join(' · ')} — 번호가 틀리면 운전원이 점검을 못 해요.</div><button class="btn sm" id="ephW">확인하고 고치기</button></div>`:''}
-  <div class="card"><div class="row">${can('file.excel')?'<label class="btn"><i class="i i-import"></i> 엑셀 불러오기<input type="file" accept=".xls,.xlsx" multiple hidden id="ef"></label>':''}<button class="btn ghost" id="et">양식 다운로드</button><button class="btn ghost" id="ea"><i class="i i-plus"></i> 직접 추가</button><button class="btn line" id="ex">엑셀 저장</button>${can('equip.add')&&can('equip.view')?'<button class="btn line" id="eph">연락처 맞추기</button>':''}${can('set.users')?'<button class="btn line" id="eacc">운전원 계정 만들기</button>':''}</div>
-  <div class="small muted" style="margin-top:8px">"장비 전담 관리자 지정서" 양식 그대로 올리면 됩니다. 같은 차량번호+운전원은 최신 내용으로 갱신.</div></div>
-  <input class="inp big" id="eq" type="search" placeholder="차량번호 · 장비명 · 운전원 · 업체 · 전담관리자" value="${h(q)}" style="margin-bottom:10px">
+  ${wt?'':`<div class="card"><div class="row">${can('file.excel')?'<label class="btn"><i class="i i-import"></i> 엑셀 불러오기<input type="file" accept=".xls,.xlsx" multiple hidden id="ef"></label>':''}<button class="btn ghost" id="et">양식 다운로드</button><button class="btn ghost" id="ea"><i class="i i-plus"></i> 직접 추가</button><button class="btn line" id="ex">엑셀 저장</button>${can('equip.add')&&can('equip.view')?'<button class="btn line" id="eph">연락처 맞추기</button>':''}${can('set.users')?'<button class="btn line" id="eacc">운전원 계정 만들기</button>':''}</div>
+  <div class="small muted" style="margin-top:8px">"장비 전담 관리자 지정서" 양식 그대로 올리면 됩니다. 같은 차량번호+운전원은 최신 내용으로 갱신.</div></div>`}
+  <input class="inp big" id="eq" type="search" placeholder="${wt?'차량번호 · 장비명 · 운전원 · 업체':'차량번호 · 장비명 · 운전원 · 업체 · 전담관리자'}" value="${h(q)}" style="margin-bottom:10px">
   <div class="chips scroll" style="margin-bottom:8px"><button class="chip ${!cat?'on':''}" data-c="">전체</button>${cats.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${h(c)}">${h(c)} ${base.filter(e=>eqCat(e.type)===c).length}</button>`).join('')}</div>
-  <div class="chips scroll" style="margin-bottom:12px">${[['',`반입중 ${inN}`],['out',`반출 ${outN}`],['all',`전체 ${E.length}`],['exp','<i class="i i-alert"></i> 서류 만료·임박']].map(([v,t])=>`<button class="chip ${f===v?'on':''}" data-f="${v}">${t}</button>`).join('')}</div>
-  <div class="card list ph-only">${list.length?list.map(e=>e.outDate?eqItem(e).replace('<b>',()=>outTag(e)+'<b>'):eqItem(e)).join(''):'<div class="empty">장비 없음</div>'}</div>
-  <div class="tbl-wrap pc-only"><table class="t"><tr><th>번호</th><th>장비명</th><th>차량번호</th><th>소속업체</th><th>운전원</th><th>연락처</th><th>반입</th><th>검사기간</th><th>보험</th><th>전담관리자</th><th>작업지휘자</th><th>신호수</th></tr>
-  ${list.length?list.map(e=>`<tr class="click" data-eid="${e.id}"><td>${h(e.no)}</td><td><b>${h(e.type)}</b></td><td>${h(e.plate)}</td><td>${h(e.company)}</td><td>${h(e.operator)}</td><td>${h(e.phone)}</td><td>${h(e.inDate)}${e.outDate?'<br><span class="muted small">반출 '+h(e.outDate)+'</span>':''}</td><td>${expCell(e.inspect)}</td><td>${expCell(e.insurance)}</td><td>${h(e.manager)}</td><td>${h(e.commander)}</td><td>${h(e.signal)}</td></tr>`).join(''):'<tr><td colspan="12" class="empty">장비 없음</td></tr>'}</table></div>`;
+  <div class="chips scroll" style="margin-bottom:12px">${[['',`반입중 ${inN}`],['out',`반출 ${outN}`],['all',`전체 ${E.length}`],...(wt?[]:[['exp','<i class="i i-alert"></i> 서류 만료·임박']])].map(([v,t])=>`<button class="chip ${f===v?'on':''}" data-f="${v}">${t}</button>`).join('')}</div>
+  <div class="card list${wt?'':' ph-only'}">${list.length?list.map(e=>e.outDate?eqItem(e).replace('<b>',()=>outTag(e)+'<b>'):eqItem(e)).join(''):'<div class="empty">장비 없음</div>'}</div>
+  ${wt?'':`<div class="tbl-wrap pc-only"><table class="t"><tr><th>번호</th><th>장비명</th><th>차량번호</th><th>소속업체</th><th>운전원</th><th>연락처</th><th>반입</th><th>검사기간</th><th>보험</th><th>전담관리자</th><th>작업지휘자</th><th>신호수</th></tr>
+  ${list.length?list.map(e=>`<tr class="click" data-eid="${e.id}"><td>${h(e.no)}</td><td><b>${h(e.type)}</b></td><td>${h(e.plate)}</td><td>${h(e.company)}</td><td>${h(e.operator)}</td><td>${h(e.phone)}</td><td>${h(e.inDate)}${e.outDate?'<br><span class="muted small">반출 '+h(e.outDate)+'</span>':''}</td><td>${expCell(e.inspect)}</td><td>${expCell(e.insurance)}</td><td>${h(e.manager)}</td><td>${h(e.commander)}</td><td>${h(e.signal)}</td></tr>`).join(''):'<tr><td colspan="12" class="empty">장비 없음</td></tr>'}</table></div>`}`;
   bindSearch('#eq',v=>R.equip.q=v,()=>R.equip());
   $$('[data-c]').forEach(b=>b.onclick=()=>{R.equip.cat=b.dataset.c;R.equip()});
   $$('[data-f]').forEach(b=>b.onclick=()=>{R.equip.f=b.dataset.f;R.equip.cat='';R.equip()});
-  $('#et').onclick=tplEquip;$('#ex').onclick=()=>exportEquip([...E].sort((a,b)=>(+a.no||999)-(+b.no||999))) /* 엑셀 저장은 화면 필터와 무관하게 반출 포함 전체 */;$('#ea').onclick=()=>editEquip();if(isWatcher()){$('#et').closest('.card').remove();$('#eq').placeholder='장비명 · 업체 · 관리번호';const x=$('[data-f="exp"]');if(x)x.remove();const t=$('.tbl-wrap.pc-only');if(t)t.remove();const p=$('.card.list.ph-only');if(p)p.classList.remove('ph-only')}const ep=$('#eph');if(ep)ep.onclick=eqPhoneSync;const ea=$('#eacc');if(ea)ea.onclick=()=>eqPhoneSync(()=>bulkUsers(true));const ew=$('#ephW');if(ew)ew.onclick=()=>eqPhoneSync();
+  if(!wt){$('#et').onclick=tplEquip;$('#ex').onclick=()=>exportEquip([...E].sort((a,b)=>(+a.no||999)-(+b.no||999))) /* 엑셀 저장은 화면 필터와 무관하게 반출 포함 전체 */;$('#ea').onclick=()=>editEquip();}const ep=$('#eph');if(ep)ep.onclick=eqPhoneSync;const ea=$('#eacc');if(ea)ea.onclick=()=>eqPhoneSync(()=>bulkUsers(true));const ew=$('#ephW');if(ew)ew.onclick=()=>eqPhoneSync();
   if($('#ef'))$('#ef').onchange=e=>importDialog('equipment',[...e.target.files]);bindItems();
 };
 function showEquip(id){
   const e=E.find(x=>x.id===id);if(!e)return;
   openModal(`${e.type||'장비'} · ${e.plate||''}`,`<dl class="kv">${Object.entries(EQUIP_LABEL).filter(([k])=>e[k]).map(([k,l])=>`<dt>${l}</dt><dd>${k==='phone'?`<a href="tel:${h(e[k])}">${h(e[k])}</a>`:k==='inspect'||k==='insurance'?expCell(e[k]):h(e[k])}</dd>`).join('')}</dl>
    <p class="small muted">출처: ${h(e.src||'')} ${h(e.updated||e.created||'')}</p>
-   <div class="row" style="margin-top:12px">${e.operator?'<button class="btn" id="ea"><i class="i i-alcohol"></i> 운전원 음주측정</button><button class="btn" id="es"><i class="i i-alert"></i> 운전원 적발</button>':''}<button class="btn" id="ek"><i class="i i-eqcheck"></i> 점검표</button><button class="btn line" id="ee">수정</button></div>`,b=>{
+   <div class="row" style="margin-top:12px">${e.operator?'<button class="btn" id="ea"><i class="i i-alcohol"></i> 운전원 음주측정</button><button class="btn" id="es"><i class="i i-alert"></i> 운전원 적발</button>':''}<button class="btn" id="ek"><i class="i i-eqcheck"></i> 점검표</button>${isWatcher()?'':'<button class="btn line" id="ee">수정</button>'}</div>`,b=>{
     $('#ek',b).onclick=()=>{closeModal();eqCheckForm(e.id,today())};
     const p={name:e.operator,company:e.company,job:'장비운전원',equip:e.type,plate:e.plate};const w=W.find(x=>pkey(x.name,x.company)===pkey(e.operator,e.company));if(w){p.job=w.job||p.job;p.workerId=w.id;p.helmet=w.helmet}
     const ea=$('#ea',b);if(ea)ea.onclick=()=>{closeModal();go('alcohol');alcForm(p)};
     const es=$('#es',b);if(es)es.onclick=()=>{closeModal();go('strike',{person:p})};
-    $('#ee',b).onclick=()=>editEquip(id);if(isWatcher())$('#ee',b).remove();
+    const ee=$('#ee',b);if(ee)ee.onclick=()=>editEquip(id);
   });
 }
 function editEquip(id){

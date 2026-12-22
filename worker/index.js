@@ -22,8 +22,9 @@ import perms from './routes/perms.js';
 import calfeed from './routes/calfeed.js';
 import dash from './routes/dash.js';
 import survey from './routes/survey.js';
+import alc from './routes/alc.js';
 
-const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash, ...survey];
+const ROUTES = [...auth, ...users, ...docs, ...files, ...admin, ...guide, ...guest, ...push, ...join, ...perms, ...calfeed, ...dash, ...survey, ...alc];
 
 function match(method, path) {
   for (const [m, p, handler] of ROUTES) {

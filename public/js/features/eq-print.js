@@ -44,6 +44,8 @@ function docEqWeek(e,mon,tr='mgr'){const drvT=tr==='drv',wchT=tr==='wch',who=drv
 function eqPhotoBlocks(list,mon,tr='mgr'){const drvT=tr==='drv',tag=tr==='mgr'?'':' · '+EQ_TR_N[tr];
   const out=[],label=weekLabel(mon),days=weekDays(mon);
   for(const e of list){
+    if(eqDaily(tr))for(const r of eqDayPhotos(e.id,mon)){const order=eqSlots(e).map(s=>s.t),ph=(r.photos||[]).slice().sort((a,b)=>order.indexOf(a.slot)-order.indexOf(b.slot)); // 감시단: 날마다
+      for(let i=0;i<ph.length;i+=4)out.push({date:dayLabel(r.date),content:eqName(e)+tag,photos:ph.slice(i,i+4).map(p=>({src:p.src,cap:p.cap||p.slot||''}))})}
     const wp=eqWeekPhoto(e.id,mon,tr);
     const order=eqSlots(e).map(s=>s.t);
     const ph=[...((wp&&wp.photos)||[]).slice().sort((a,b)=>order.indexOf(a.slot)-order.indexOf(b.slot)),

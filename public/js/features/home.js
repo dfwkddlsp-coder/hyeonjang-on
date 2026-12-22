@@ -5,7 +5,7 @@ R.home=()=>{
   const pend=A.filter(a=>!a.void&&a.judge==='재측정'&&!retestChild(a));
   const banned=new Set(V.filter(v=>vOn(v)&&v.level===3).map(v=>v.pkey));W.filter(w=>w.banned).forEach(w=>banned.add(pkey(w.name,w.company)));A.filter(a=>a.out&&!a.void).forEach(a=>banned.add(a.pkey));
   const eduPend=V.filter(v=>vOn(v)&&v.level===2&&!(v.edu&&v.edu.done));
-  const reqWait=can('strike.approve')?V.filter(v=>v.req==='wait'&&!v.void).sort((a,b)=>a.at.localeCompare(b.at)):[];
+  const reqWait=can('strike.approve')?strikeWaiting():[];
   const noNotice=A.filter(a=>!a.void&&isAlcBad(a)&&!a.notice);
   const vuAct=VU.filter(p=>!p.retired);const vuNo=vuAct.filter(p=>!(p.consults||[]).length);
   const expE=E.filter(e=>!e.outDate&&(['bad','warn'].includes(expState(e.inspect))||['bad','warn'].includes(expState(e.insurance))));
@@ -35,10 +35,10 @@ R.home=()=>{
   $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,b.dataset.arg));const ts=$('#toSet');if(ts)ts.onclick=e=>{e.preventDefault();go('settings',!S.inspector?'me':'site')};
   bindItems();
 };
-function vItem(v){if(v.req)return `<div class="it" data-vid="${v.id}"><span class="badge ${v.req==='wait'?'bwarn':'bgray'}">${v.req==='wait'?'승인 대기':'반려'}</span><div class="m"><b>${h(v.name)}</b> <span class="muted">${h(v.company)}</span><div class="small muted ell">${fmtDT(v.at)} · ${h(v.type)}${v.place?' · '+h(v.place):''} · 요청 ${h(v.inspector||'')}</div></div></div>`;
+function vItem(v){if(v.req)return `<div class="it" data-vid="${v.id}">${strikeReqBadge(v)}<div class="m"><b>${h(v.name)}</b> <span class="muted">${h(v.company)}</span><div class="small muted ell">${fmtDT(v.at)} · ${h(v.type)}${v.place?' · '+h(v.place):''} · 요청 ${h(v.inspector||'')}</div></div></div>`;
   return `<div class="it" data-vid="${v.id}">${lvDot(v.level)}<div class="m"><b>${h(v.name)}</b> <span class="muted">${h(v.company)}</span>${v.void?' <span class="badge bgray">무효</span>':''}${v.level===2?(v.edu&&v.edu.done?' <span class="badge bok">교육이수</span>':' <span class="badge bwarn">교육 미이수</span>'):''}${v.level===3?' <span class="badge b3">퇴출</span>':''}<div class="small muted ell">${fmtDT(v.at)} · ${h(v.type)}${v.place?' · '+h(v.place):''}</div></div></div>`}
 function alcItem(a){const due=new Date(a.at);due.setMinutes(due.getMinutes()+10);return `<div class="it" data-aid="${a.id}"><span class="badge ${judgeCls(a.judge)}">${a.judge}</span><div class="m"><b>${h(a.name)}</b> <span class="muted">${h(a.company)}</span><div class="small muted">${fmtDT(a.at)} · ${a.refused?'측정거부':a.value.toFixed(3)+'%'}${a.judge==='재측정'&&!retestChild(a)?` · ${pad(due.getHours())}:${pad(due.getMinutes())} 이후 재측정`:''}${a.out?' · <b style="color:var(--bad)">영구퇴출</b>':''}${isAlcBad(a)&&!a.void?(a.notice?' · 통지서 완료':' · <b style="color:var(--bad)">통지서 미작성</b>'):''}</div></div></div>`}
-function eqItem(e){return `<div class="it" data-eid="${e.id}"><span class="dot d0"><i class="i i-truck"></i></span><div class="m"><b>${h(e.type||'')}</b> <span class="muted">${h(e.plate||'')}</span><div class="small muted ell">${isWatcher()?h(e.company||'')+(e.no?' · '+h(e.no):'')+(e.inDate?' · 반입 '+h(e.inDate):''):`${h(e.company||'')} · 운전원 ${h(e.operator||'')} · 검사 ${expCell(e.inspect)||'-'} · 보험 ${expCell(e.insurance)||'-'}`}</div></div></div>`}
+function eqItem(e){return `<div class="it" data-eid="${e.id}"><span class="dot d0"><i class="i i-truck"></i></span><div class="m"><b>${h(e.type||'')}</b> <span class="muted">${h(e.plate||'')}</span><div class="small muted ell">${isWatcher()?h(e.company||'')+(e.no?' · '+h(e.no):'')+(e.operator?' · 운전원 '+h(e.operator):'')+(e.inDate?' · 반입 '+h(e.inDate):''):`${h(e.company||'')} · 운전원 ${h(e.operator||'')} · 검사 ${expCell(e.inspect)||'-'} · 보험 ${expCell(e.insurance)||'-'}`}</div></div></div>`}
 function bindItems(root=V$()){
   $$('[data-vid]',root).forEach(el=>el.onclick=()=>showViolation(el.dataset.vid));
   $$('[data-aid]',root).forEach(el=>el.onclick=()=>showAlcohol(el.dataset.aid));

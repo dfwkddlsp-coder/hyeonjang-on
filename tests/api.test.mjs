@@ -416,7 +416,7 @@ await test('안전감시단 일지: 사용자·관리자는 본인 일지만 새
   assert.ok(!(await syncAll(D)).j.docs.some((d) => d.store === 'watch'), 'driver does not');
   assert.equal((await D('docs', { docs: [{ store: 'watch', id: id + 'd', data: wl('d') }] })).s, 403, 'driver cannot write');
 });
-await test('감시단: 근로자·장비는 정해진 칸만, 남의 기록은 못 받음, 대장 못 고침, 삼진아웃은 승인 요청만, 장비점검은 감시단 쪽만', async () => {
+await test('감시단: 근로자·장비는 정해진 칸만(장비는 운전원 이름까지, 연락처 없음), 남의 기록은 못 받음, 대장 못 고침, 삼진아웃은 승인 요청만, 장비점검은 감시단 쪽만', async () => {
   const W = await makeUser('watcher', 'w' + tag, '감시단테스트');
   const wid = (await W('status')).j.user.id;
   const wk = 'wkr' + tag, pk = '감시대상' + tag + '|시험건설';
@@ -425,7 +425,7 @@ await test('감시단: 근로자·장비는 정해진 칸만, 남의 기록은 �
   const w = ws.find((d) => d.id === wk);
   assert.deepEqual(Object.keys(w.data).sort(), ['company', 'id', 'inDate', 'name'], 'worker: name, company, inDate only');
   const e = ws.find((d) => d.id === eqOther);
-  assert.ok(e && e.data.type === '크레인' && !('operator' in e.data) && !('phone' in e.data), 'equipment: no operator or phone');
+  assert.ok(e && e.data.type === '크레인' && e.data.operator === '다른사람' && !('phone' in e.data), 'equipment: operator name yes, phone no');
   assert.ok(!ws.some((d) => ['vuln', 'records', 'plans', 'survey', 'survresp'].includes(d.store) && !d.deleted), 'hidden stores');
   assert.equal((await W('docs', { docs: [doc('workers', wk, { name: 'x', company: '시험건설' })] })).s, 403, 'cannot edit workers (would wipe fields)');
   assert.equal((await W('docs', { docs: [doc('equipment', 'eqw' + tag, { type: '지게차' })] })).s, 403, 'cannot add equipment');
@@ -445,6 +445,8 @@ await test('감시단: 근로자·장비는 정해진 칸만, 남의 기록은 �
   const ck = (id) => doc('eqchecks', id, { equipId: eqOther, mon: '2026-12-21', days: {} });
   const wch = 'wkw-' + eqOther + '-' + tag, mgr = 'wk-' + eqOther + '-' + tag;
   assert.equal((await W('docs', { docs: [ck(wch)] })).s, 200, 'watcher checks any equipment'); del('eqchecks', wch);
+  const wdp = 'wdw-' + eqOther + '-2026-12-22';
+  assert.equal((await W('docs', { docs: [doc('eqchecks', wdp, { kind: 'dayPhoto', track: 'wch', date: '2026-12-22', equipId: eqOther, photos: [] })] })).s, 200, 'watcher daily photo'); del('eqchecks', wdp);
   assert.equal((await W('docs', { docs: [ck(mgr + 'w')] })).s, 403, 'watcher cannot write the manager check');
   assert.equal((await A('docs', { docs: [ck(mgr)] })).s, 200); del('eqchecks', mgr);
   const ws3 = (await syncAll(W)).j.docs;

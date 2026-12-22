@@ -4,13 +4,11 @@
 //   perms._users = { 사용자id: { '권한키': true|false } }  — 사람별 예외 (사용자 관리에서 사람을 눌러 설정, 없으면 역할대로)
 import { fail } from './http.js';
 import { requireUser } from './session.js';
+import { WATCHER_NEVER } from './watcher.js';
+export { WATCHER_NEVER };
 
 export const PERM_ROLES = ['manager', 'user', 'driver', 'guest', 'watcher'];
 const M = 'manager', U = 'user', D = 'driver', G = 'guest', Wt = 'watcher';
-/** 감시단(watcher)에게는 운영자가 켜도 주지 않는 권한 — 개인정보·대장 고치기·설정 (코드로 고정) */
-export const WATCHER_NEVER = new Set(['dash.view', 'workers.edit', 'equip.add', 'equip.del', 'vuln.view', 'records.view', 'records.staff', 'risk.survey', 'file.excel', 'file.pdf',
-  'qr.guest', 'qr.invite', 'join.approve', 'del.any', 'void', 'feedback.view', 'rejects.view', 'strike.add', 'strike.edu', 'strike.approve', 'eq.mgr', 'eq.drv', 'eq.other',
-  'set.site', 'set.forms', 'set.eqform', 'set.excel', 'set.guide', 'set.users', 'set.records', 'set.data', 'set.perms']);
 /** [키, 묶음, 이름, 처음에 켜진 역할, 설명(선택)] */
 export const PERMS = [
   ['dash.view', '안전현황', '일일 안전현황 보기 (J-ONE 출역·인원·장비)', [M], '출입 기록(성명·생년월일·협력사)을 봄'],

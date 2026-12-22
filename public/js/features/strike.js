@@ -4,7 +4,7 @@ R.strike=(arg)=>{
   if(arg==='new'||(arg&&arg.person))return strikeForm(arg&&arg.person);
   const act=V.filter(vOn);const q=R.strike.q||'';
   const list=V.filter(v=>!q||norm([v.name,v.company,v.type,v.place].join(' ')).includes(norm(q))).sort((a,b)=>b.at.localeCompare(a.at));
-  const wait=V.filter(v=>v.req==='wait'&&!v.void).sort((a,b)=>a.at.localeCompare(b.at)),reqOnly=can('strike.req')&&!can('strike.add');
+  const wait=strikeWaiting(),reqOnly=strikeReqOnly();
   V$().innerHTML=`<h1>삼진아웃제</h1>
   <button class="btn xl" id="nv" style="margin-bottom:12px"><i class="i i-alert"></i> ${reqOnly?'적발 승인 요청':'적발 등록'}</button>
   ${wait.length?`<div class="hm-sec"><h2>${can('strike.approve')?'승인할 요청':'승인 대기'}</h2><span>${wait.length}건</span></div><div class="card list" style="margin-bottom:12px">${wait.map(vItem).join('')}</div>`:''}
@@ -17,7 +17,7 @@ R.strike=(arg)=>{
 };
 function strikeForm(preset){
   /* 승인 요청만 할 수 있는 사람(감시단): 차수는 승인하는 관리자가 정함 — 요청은 승인되기 전까지 차수에 안 셈 */
-  const reqOnly=can('strike.req')&&!can('strike.add');
+  const reqOnly=strikeReqOnly();
   const st={person:null,type:'',photos:[],level:1,autoLevel:1,levelManual:false};
   V$().innerHTML=`<div class="row" style="justify-content:space-between"><h1>삼진아웃 ${reqOnly?'적발 승인 요청':'적발 등록'}</h1><button class="btn ghost sm" id="back">← 목록</button></div>
   <div class="card"><label class="f">1. 위반자</label><div id="pp"></div><div id="who"></div></div>
@@ -81,14 +81,8 @@ function strikeForm(preset){
   };
 }
 function showViolation(id){
-  const v=V.find(x=>x.id===id);if(!v)return;const lv=S.levels[v.level-1];
-  /* 승인 요청(req 'wait'): 승인 권한이 있으면 차수·조치를 정해 승인하거나 사유를 적어 반려 */
-  const wait=v.req==='wait'&&!v.void,canOk=wait&&can('strike.approve'),auto=Math.min(strikesOf(v.pkey,v.id).length+1,3);
-  const reqBox=!v.req?'':`<div class="card" style="margin-bottom:12px">${v.req==='wait'?`<b style="color:var(--warn)">승인 대기</b> · 요청 ${h(v.inspectorOrg)} ${h(v.inspector)}<div class="small muted">승인되기 전에는 차수에 세지 않습니다.</div>`:`<b>반려</b> · ${h(v.rej&&v.rej.by||'')} ${v.rej?fmtDT(v.rej.at):''}<div class="small">${h(v.rej&&v.rej.reason||'')}</div>`}
-   ${canOk?`<label class="f">차수 <span class="muted">(누적 기준 자동 판정 ${auto}차)</span></label><div class="chips" id="apL">${[1,2,3].map(l=>`<button type="button" class="chip${l===auto?' on':''}" data-l="${l}">${h(S.levels[l-1].name)}</button>`).join('')}</div>
-   <label class="f">조치사항</label><textarea class="inp" id="apA" style="min-height:80px">${h(S.levels[auto-1].act)}</textarea>
-   <div class="row" style="gap:8px;margin-top:12px"><button class="btn line" id="apNo" style="flex:1">반려</button><button class="btn" id="apOk" style="flex:2">승인</button></div>`:''}</div>`;
-  openModal(`${v.req?(v.req==='wait'?'승인 요청':'반려된 요청'):lv.name} · ${v.name}`,`${reqBox}<div class="level-box" style="margin-bottom:12px">${v.req?'':stickerHtml(v.level,v.date)}<dl class="kv" style="flex:1">
+  const v=V.find(x=>x.id===id);if(!v)return;
+  openModal(`${strikeTitle(v)} · ${v.name}`,`${strikeReqBox(v)}<div class="level-box" style="margin-bottom:12px">${v.req?'':stickerHtml(v.level,v.date)}<dl class="kv" style="flex:1">
    <dt>소속</dt><dd>${h(v.company)}</dd><dt>직종</dt><dd>${h(v.job)}</dd><dt>적발일시</dt><dd>${fmtDT(v.at)}</dd><dt>장소</dt><dd>${h(v.place||'-')}</dd><dt>위반내용</dt><dd>${h(v.type)}${v.detail?'<br>'+nl(v.detail):''}</dd>
    <dt>조치사항</dt><dd>${nl(v.action)}</dd><dt>점검자</dt><dd>${h(v.inspectorOrg)} ${h(v.inspector)}</dd><dt>위반자 확인</dt><dd>${v.violatorRefused?'서명 거부 (입회: '+h(v.witness)+')':'서명 완료'}</dd>
    ${v.void?`<dt>무효</dt><dd style="color:var(--bad)">${h(v.void.reason)} (${fmtDT(v.void.at)})</dd>`:''}</dl></div>
@@ -97,11 +91,7 @@ function showViolation(id){
    ${v.level===2&&vOn(v)?`<div class="card">${v.edu&&v.edu.done?`<b style="color:var(--ok)"><i class="i i-check"></i> 교육 이수</b> ${fmtDT(v.edu.at)} · 교육자 ${h(v.edu.by)}`:`<b style="color:var(--warn)">교육 미이수</b><div class="row" style="margin-top:8px"><input class="inp grow" id="eduBy" placeholder="교육 실시자" value="${h(S.inspector)}"><button class="btn ok" id="eduOk">교육 이수 처리</button></div>`}</div>`:''}
    <div class="row">${v.req?'':'<button class="btn" id="pv"><i class="i i-print"></i> 확인서 출력 / PDF</button>'}${!v.void&&can('void')?'<button class="btn line" id="vd">무효 처리</button>':''}${canDel(v)?'<button class="btn line" id="vdel" style="color:var(--bad)">삭제</button>':''}<button class="btn line" id="wh">근로자 이력</button></div>`,b=>{
     const pv=$('#pv',b);if(pv)pv.onclick=()=>printPages([docViolation(v)]);
-    if(canOk){let L=auto;$$('#apL .chip',b).forEach(c=>c.onclick=()=>{L=+c.dataset.l;$$('#apL .chip',b).forEach(x=>x.classList.toggle('on',x===c));$('#apA',b).value=S.levels[L-1].act});
-      $('#apOk',b).onclick=async()=>{const nv={...v,req:'',apv:{by:(ME&&ME.name)||S.inspector,at:nowLocal()},level:L,autoLevel:auto,action:$('#apA',b).value.trim(),edu:L===2?{done:false}:null};
-        try{await saveConfirm('violations',nv);if(L===3){const w=workerByKey(v.pkey);if(w){w.banned=true;w.bannedAt=v.at;await save('workers',w)}}closeModal();toast(`${L}차로 승인했습니다`);R[cur]()}catch(x){toast(x.message)}};
-      $('#apNo',b).onclick=async()=>{const r=prompt('반려 사유를 적어 주세요');if(!r)return;
-        try{await saveConfirm('violations',{...v,req:'no',rej:{reason:r,by:(ME&&ME.name)||S.inspector,at:nowLocal()}});closeModal();toast('반려했습니다');R[cur]()}catch(x){toast(x.message)}}}
+    bindStrikeApprove(v,b);
     const wh=$('#wh',b);wh.onclick=()=>{closeModal();showPersonHistory(v.pkey,v.name,v.company)};
     const eo=$('#eduOk',b);if(eo)eo.onclick=async()=>{v.edu={done:true,at:nowLocal(),by:$('#eduBy').value.trim()};await save('violations',v);toast('교육 이수 처리됨');showViolation(v.id);R[cur]()};
     const vx=$('#vdel',b);if(vx)vx.onclick=async()=>{if(!confirm(`${v.name}님의 ${v.level}차 적발 기록을 삭제할까요?

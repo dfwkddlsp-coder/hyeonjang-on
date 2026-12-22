@@ -3,24 +3,15 @@
 //
 // Roles: admin   운영자 — 언제나 전부
 //        manager 관리자 · user 사용자 · driver 장비운전원 · guest 임시 운전원(QR, 자정까지) — 권한 설정을 따름
+//        watcher 감시단 — 권한 설정 + 고정 규칙(lib/watcher.js: 보는 칸 제한·본인 기록만·대장 못 고침)
 // 코드로 고정된 것: 운영자는 전부 · 운영자 계정은 운영자만 만들고 고침(routes/users.js) ·
 //   '본인 장비' = 운전원 연락처가 로그인 번호와 같거나 직접 추가한 장비
 import { fail } from './http.js';
 import { SETTING_GROUPS, can, permsOf } from './perms.js';
-export { can, permsOf };
+import { WATCHER_HIDE, WCH_ID, checkWatcherWrite, isWatcher, redactFor, watcherSees } from './watcher.js';
+export { can, permsOf, isWatcher, redactFor };
 
 export const ROLES = ['admin', 'manager', 'user', 'driver', 'guest', 'watcher'];
-/** 감시단: 근로자는 성명·업체·채용일자, 장비는 장비명·업체·관리번호·반입·반출일만 받음. 삼진아웃·음주·위험성평가·감시단 일지는 본인이 쓴 것만,
-    장비점검은 감시단 점검만. 근로자·장비 대장은 고칠 수 없음 (잘라 받은 사본으로 덮어쓰지 않게). 모두 코드로 고정 */
-export const isWatcher = (u) => u.role === 'watcher';
-const WATCHER_KEEP = { workers: ['id', 'name', 'company', 'inDate'], equipment: ['id', 'no', 'type', 'company', 'inDate', 'outDate', 'formK', 'src', 'created', 'updated'] };
-const WATCHER_OWN = new Set(['violations', 'alcohol', 'risk', 'watch']);
-const WATCHER_HIDE = "'vuln','plans','records','survey','survresp'";
-/** 감시단에게 보낼 사본: 정해 둔 칸만 */
-export const redactFor = (u) => (store, data) => {
-  const keep = isWatcher(u) && WATCHER_KEEP[store];
-  return keep ? Object.fromEntries(keep.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])) : data;
-};
 /** 장비운전원처럼 본인 장비만 다루는 역할 (세션·화면 모양에만 씀, 권한은 perms) */
 export const isDriverLike = (u) => u.role === 'driver' || u.role === 'guest';
 export const STORES = new Set(['workers', 'equipment', 'violations', 'alcohol', 'vuln', 'eqchecks', 'plans', 'records', 'schedule', 'risk', 'survey', 'survresp', 'watch', 'settings']);
@@ -31,7 +22,6 @@ const PRIVATE = "'feedback','aiuse','guestinv','pushkey','pushsub','pushpref','j
 /** 저장소마다 보려면 필요한 권한 */
 const VIEW = { violations: 'strike.view', alcohol: 'alc.view', workers: 'workers.view', vuln: 'vuln.view', plans: 'records.view', records: 'records.view', schedule: 'sched.view', risk: 'risk.view', survey: 'risk.view', survresp: 'risk.view', watch: 'watch.view' };
 const DRV_ID = /^(wkd|wpd)-/; // 운전원 점검 기록 (나머지 wk-·wp-·옛 기록은 관리자 점검)
-const WCH_ID = /^(wkw|wpw)-/; // 감시단 점검 기록
 
 const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 /** 예전 이름 호환: 관리자·운영자 */
@@ -73,7 +63,7 @@ export async function syncRowFilter(env, u) {
   return (d) => {
     if (d.store === 'settings' || d.deleted) return true;
     if (d.store === 'equipment') return eqVisible(d.id);
-    if (isWatcher(u)) { if (d.store === 'eqchecks') return WCH_ID.test(d.id); if (WATCHER_OWN.has(d.store)) return d.created_by === u.id; }
+    if (isWatcher(u)) { const w = watcherSees(u, d); if (w !== undefined) return w; }
     if (d.store === 'eqchecks') return trackVisible(P, d.id) && eqVisible((parse(d.data) || {}).equipId);
     if (SCOPED_STORES.has(d.store)) return staffOk || (parse(d.data) || {}).scope !== 'staff';
     return true;
@@ -91,7 +81,7 @@ export async function checkWrite(env, u, docs, { replace = [], remove = null, is
   for (const d of docs) {
     if (!STORES.has(d.store) || typeof d.id !== 'string' || !d.id || !d.data || typeof d.data !== 'object') fail(400, '잘못된 기록');
     const old = prev.get(d.store + '|' + d.id), isNew = !old;
-    if (isWatcher(u) && (d.store === 'workers' || d.store === 'equipment')) no('감시단은 근로자·장비 대장을 고칠 수 없습니다');
+    if (isWatcher(u)) checkWatcherWrite(d, old, no);
     switch (d.store) {
       case 'settings': await checkSettings(env, u, P, d, old); break;
       case 'violations': if (isNew && !P.has('strike.add') && !(P.has('strike.req') && d.data.req === 'wait')) no('삼진아웃 적발 등록 권한이 없습니다'); break;
@@ -117,7 +107,6 @@ export async function checkWrite(env, u, docs, { replace = [], remove = null, is
       }
       case 'eqchecks': {
         if (WCH_ID.test(d.id) && !P.has('eq.wch')) no('감시단 점검 권한이 없습니다');
-        if (isWatcher(u) && !WCH_ID.test(d.id)) no('감시단은 감시단 점검만 할 수 있습니다');
         const drv = DRV_ID.test(d.id);
         if (drv && !P.has('eq.drv')) no('운전원 점검 권한이 없습니다');
         if (!drv && /^(wk|wp)-/.test(d.id) && !P.has('eq.mgr')) no('관리자 점검 권한이 없습니다');
@@ -164,7 +153,6 @@ export function checkUpdate(u, d, old, oldBy, P) {
     for (const k of new Set([...Object.keys(old), ...Object.keys(d.data)]))
       if (!free.has(k) && changed(k)) no('본인이 작성한 기록만 수정할 수 있습니다');
   }
-  if (isWatcher(u) && d.store === 'violations' && old && old.req !== 'wait') no('승인·반려된 적발은 감시단이 고칠 수 없습니다');
   if (d.store === 'violations' && old && changed('edu') && !P.has('strike.edu') && !(old.req === 'wait' && P.has('strike.approve'))) no('2차 교육 이수 처리 권한이 없습니다');
   if (d.store === 'violations' && old && (changed('req') || changed('apv') || changed('rej')) && !P.has('strike.approve')) no('삼진아웃 승인은 승인 권한이 있는 사람만 합니다');
   if ((d.store === 'violations' || d.store === 'alcohol') && !!(old && old.void) !== !!d.data.void && !P.has('void')) no('무효 처리 권한이 없습니다');

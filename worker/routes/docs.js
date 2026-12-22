@@ -172,23 +172,8 @@ async function remove({ req, env }) {
   return json({ ok: true, updatedAt: t });
 }
 
-/* POST /api/alc/prev {pkey} → {bad, out} — 남의 음주 기록을 못 받는 사람(감시단)이 측정할 때 이전 적발 횟수만 알려 줌 (기록 내용은 안 줌) */
-async function alcPrev({ req, env }) {
-  await requirePerm(req, env, 'alc.add');
-  const b = await body(req), key = String(b.pkey || '');
-  if (!key) fail(400, '잘못된 요청');
-  const r = await env.DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(json_extract(data,'$.out'),0)) o FROM docs WHERE store='alcohol' AND deleted=0 AND json_extract(data,'$.pkey')=? AND COALESCE(json_extract(data,'$.void'),0) IN (0,'') AND COALESCE(json_extract(data,'$.retestOf'),'')='' AND COALESCE(json_extract(data,'$.badNo'),0)>0").bind(key).first();
-  /* 퇴출 여부(삼진아웃 3차·대장 퇴출 표시)도 예·아니오로만 — 감시단은 대장의 퇴출 칸을 못 받음 */
-  const norm = (x) => String(x ?? '').toLowerCase().replace(/[\s\n\r()（）\-_.·]/g, '');
-  const bw = await env.DB.prepare("SELECT json_extract(data,'$.name') n, json_extract(data,'$.company') c FROM docs WHERE store='workers' AND deleted=0 AND json_extract(data,'$.banned')=1").all();
-  const v3 = await env.DB.prepare("SELECT 1 FROM docs WHERE store='violations' AND deleted=0 AND json_extract(data,'$.pkey')=? AND json_extract(data,'$.level')=3 AND COALESCE(json_extract(data,'$.void'),0) IN (0,'') AND COALESCE(json_extract(data,'$.req'),'')='' LIMIT 1").bind(key).first();
-  const ban = !!v3 || (bw.results || []).some((w) => norm(w.n) + '|' + norm(w.c) === key);
-  return json({ bad: (r && r.n) || 0, out: !!(r && r.o), ban });
-}
-
 export default [
   ['GET', '/api/sync', sync],
-  ['POST', '/api/alc/prev', alcPrev],
   ['POST', '/api/docs', write],
   ['GET', '/api/rejects', listRejects],
   ['POST', '/api/docs/delete', remove],
