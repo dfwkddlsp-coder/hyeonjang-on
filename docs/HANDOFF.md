@@ -66,6 +66,8 @@ keep changes small and behavior-preserving unless the operator asks for more.
 - Editing with node string `replace`: `$$` in the replacement turns into `$`. Use `s.replace(a,()=>b)` or
   `split/join`.
 - A `//` comment inside a one-line function swallows the rest of the line. Use `/* */` or its own line.
+- Sync sends only changed rows. When what a role may see changes (perms, `KEEP` in `watcher.js`), old rows are not resent by themselves:
+  `viewSig` (policy.js) changes and the client refetches from 0. New visibility rules must feed into `viewSig`.
 - Sync pages hold 300 docs; tests must use the `syncAll` helper.
 - The double-tap guard (`core/ui.js`) must ignore `input,select,textarea,label`, or file pickers don't open.
 - Printing: don't add new named `@page`s (mixing one with `land` crashed Chrome's print preview). Pages are

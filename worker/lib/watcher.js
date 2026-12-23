@@ -18,6 +18,9 @@ export const WATCHER_HIDE = "'vuln','plans','records','survey','survresp'";
 /** 감시단 점검 기록 id: wkw- 주간 점검표 · wdw- 일간 사진(감시단은 사진을 매일) · wpw- 예전 주간 사진 */
 export const WCH_ID = /^(wkw|wdw|wpw)-/;
 
+/** 감시단이 받는 범위를 적은 글 — 위 규칙을 고치면 저절로 달라져서 폰이 전체를 다시 받음 (policy.js viewSig) */
+export const watcherView = () => JSON.stringify([KEEP, [...OWN], WATCHER_HIDE, String(WCH_ID)]);
+
 /** 보낼 사본: 감시단이면 정해 둔 칸만 */
 export const redactFor = (u) => (store, data) => {
   const keep = isWatcher(u) && KEEP[store];

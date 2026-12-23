@@ -2,7 +2,7 @@
 import { HttpError, body, fail, json, now, uid } from '../lib/http.js';
 import { requirePerm } from '../lib/perms.js';
 import { requireUser } from '../lib/session.js';
-import { STORES, checkUpdate, checkWrite, permsOf, redactFor, syncRowFilter, syncStoreFilter } from '../lib/policy.js';
+import { STORES, checkUpdate, checkWrite, permsOf, redactFor, syncRowFilter, syncStoreFilter, viewSig } from '../lib/policy.js';
 import { extractBlobs, stampBase } from '../lib/storage.js';
 import { notify } from '../lib/push.js';
 
@@ -28,6 +28,7 @@ async function sync({ req, env, url }) {
     cursor: rows.length ? rows[rows.length - 1].updated_at : since, // advance past hidden rows too
     more: r.results.length > SYNC_PAGE,
     perms: [...(await permsOf(env, u))],
+    view: await viewSig(env, u), // 볼 수 있는 범위가 바뀌면 달라짐 → 폰이 처음부터 다시 받음
   });
 }
 

@@ -458,6 +458,9 @@ await test('감시단: 근로자·장비는 정해진 칸만(장비는 운전원
   const pr = await W('alc/prev', { pkey: pk });
   assert.equal(pr.s, 200); assert.equal(pr.j.bad, 1); assert.equal(pr.j.ban, false, 'not banned yet');
   assert.equal((await D('alc/prev', { pkey: pk })).s, 403, 'driver cannot ask');
+  // 볼 수 있는 범위 표시: 역할마다 다르고, 같은 사람은 그대로 (바뀌면 폰이 전체를 다시 받음)
+  const sig = async (c) => (await c('sync?since=' + Date.now())).j.view;
+  assert.ok(await sig(W)); assert.equal(await sig(W), await sig(W)); assert.notEqual(await sig(W), await sig(M));
   // 잠긴 권한: 운영자가 켜도 감시단에겐 안 감
   const pm = (await W('status')).j.perms || (await W('me')).j.perms;
   if (pm) assert.ok(!pm.includes?.('workers.edit') && !pm['workers.edit'], 'locked permission stays off');

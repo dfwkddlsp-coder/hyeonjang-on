@@ -8,7 +8,7 @@
 //   '본인 장비' = 운전원 연락처가 로그인 번호와 같거나 직접 추가한 장비
 import { fail } from './http.js';
 import { SETTING_GROUPS, can, permsOf } from './perms.js';
-import { WATCHER_HIDE, WCH_ID, checkWatcherWrite, isWatcher, redactFor, watcherSees } from './watcher.js';
+import { WATCHER_HIDE, WCH_ID, checkWatcherWrite, isWatcher, redactFor, watcherSees, watcherView } from './watcher.js';
 export { can, permsOf, isWatcher, redactFor };
 
 export const ROLES = ['admin', 'manager', 'user', 'driver', 'guest', 'watcher'];
@@ -54,6 +54,14 @@ export async function syncStoreFilter(env, u) {
   const P = await permsOf(env, u);
   const hide = Object.entries(VIEW).filter(([, p]) => !P.has(p)).map(([s]) => `'${s}'`);
   return `AND store NOT IN (${[PRIVATE, ...hide, ...(isWatcher(u) ? [WATCHER_HIDE] : [])].join(',')}) `;
+}
+
+/** Short signature of what this user may receive (role, permissions, watcher fields). Sync only sends changed rows, so when the
+ *  visible range changes but the rows do not, devices would keep old copies: the client refetches everything when this changes. */
+export async function viewSig(env, u) {
+  const s = [u.role, [...(await permsOf(env, u))].sort().join(','), isWatcher(u) ? watcherView() : ''].join('|');
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 /** Row-level filter on sync results (rows straight from the docs table). */
