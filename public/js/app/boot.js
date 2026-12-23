@@ -8,7 +8,7 @@ async function loadAll(){[W,E,V,A,VU,EC,PL,RC,SC,RK,SV,SR]=await Promise.all(STO
   await loadSettings();if('pin' in S){delete S.pin;saveSettings()} // 기기 잠금 PIN 기능을 뺌 (2026-11-16): 예전에 켜 둔 기기도 값을 지움
   await loadAll();
   if(location.protocol.startsWith('http')&&await authGate())await loadAll();
-  if(SERVER){const sv=Object.keys(STORE).join(',');if(await kvGet('storeSet')!==sv){await kvSet('lastSync',0);await kvSet('storeSet',sv)}}
+  if(SERVER){const sv=Object.keys(STORE).join(',');if(await kvGet('storeSet')!==sv){await resyncAll();await kvSet('storeSet',sv)}}
   $('#siteName').textContent=S.site;renderNav();badge();gbFab();pushResync();
   {const g=$('#gearBtn');g.hidden=false;g.onclick=()=>go('settings',can('set.site')?'site':'me')} // 설정은 누구나(최소 내 정보). 홈에서는 아래 메뉴가 숨겨져 이 버튼이 유일한 길
   $('#brandHome').onclick=e=>{e.preventDefault();if($('#modal').classList.contains('hidden'))go('home');else{closeModal();go('home')}};

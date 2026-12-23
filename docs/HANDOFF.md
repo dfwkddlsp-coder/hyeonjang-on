@@ -32,7 +32,7 @@ keep changes small and behavior-preserving unless the operator asks for more.
 | Printing (A4) | `core/print.js` | — |
 | Phone push | `features/notify.js` | `lib/push.js`, `routes/push.js` |
 | 안내 봇, feedback | `features/guide.js` | `routes/guide.js` (Workers AI) |
-| Sync, login, API helper, `ME`, `can`, `canDel` | `core/server.js` | `routes/docs.js`, `routes/auth.js` |
+| Sync, login, API helper, `ME`, `can`, `canDel` | `core/server.js` (`Sync`, `resyncAll`, `viewChanged`) | `routes/docs.js`, `routes/auth.js`, `lib/policy.js` (`syncStoreFilter`, `syncRowFilter`, `viewSig`) |
 | Router, nav, which screens a person sees | `app/nav.js` (`R` view registry, `go`, `VIEW_OK`/`viewOk`) | — |
 
 ## Patterns to follow
@@ -66,8 +66,12 @@ keep changes small and behavior-preserving unless the operator asks for more.
 - Editing with node string `replace`: `$$` in the replacement turns into `$`. Use `s.replace(a,()=>b)` or
   `split/join`.
 - A `//` comment inside a one-line function swallows the rest of the line. Use `/* */` or its own line.
-- Sync sends only changed rows. When what a role may see changes (perms, `KEEP` in `watcher.js`), old rows are not resent by themselves:
-  `viewSig` (policy.js) changes and the client refetches from 0. New visibility rules must feed into `viewSig`.
+- Sync sends only changed rows, so widening what a role may see does **not** reach devices that already synced (2026-12-23: watcher phones
+  never got `plate`/`operator` after `KEEP` grew; sample data and a fresh test user both looked fine). Fix: `/api/sync` returns `view` =
+  `viewSig(u, perms)` (`lib/policy.js`: role + permissions + `watcherView()` from `lib/watcher.js`); the client's `viewChanged` then calls
+  `resyncAll` and pulls from 0 (`core/server.js`). `KEEP`/`OWN`/`WATCHER_HIDE`/`WCH_ID` and permissions feed it by themselves; any other
+  new visibility rule must be added to `viewSig`. Test such changes with a device that holds old copies, not only a fresh login.
+  Use `resyncAll()` rather than writing `lastSync` directly.
 - Sync pages hold 300 docs; tests must use the `syncAll` helper.
 - The double-tap guard (`core/ui.js`) must ignore `input,select,textarea,label`, or file pickers don't open.
 - Printing: don't add new named `@page`s (mixing one with `land` crashed Chrome's print preview). Pages are

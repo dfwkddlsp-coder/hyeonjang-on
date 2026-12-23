@@ -42,6 +42,11 @@ async function applyDoc(d){
   else{const o={...d.data,id:d.id};if(had&&JSON.stringify(had)===JSON.stringify(o))return false;await DB.put(d.store,o);memPut(d.store,o)}
   return true}
 function softRerender(){const ae=document.activeElement;if(!$('#modal').classList.contains('hidden')||(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))||$('canvas',V$()))return;R[cur]()}
+/* 다음 동기화는 처음부터 전부 다시 받음 (거절된 기록 되돌리기, 사용자 바뀜, 저장소 늘어남, 볼 수 있는 범위 바뀜) */
+const resyncAll=()=>kvSet('lastSync',0);
+/* 볼 수 있는 범위(역할·권한·감시단에게 보내는 칸 — 서버 viewSig)가 바뀌었나. 기록 자체는 그대로라 '바뀐 것만' 받아서는 옛 사본이 남음.
+   중간에 끊겨도 다음에 다시 받게 resyncAll을 먼저, 표시 저장은 나중에 */
+async function viewChanged(sig){if(!sig||sig===await kvGet('view'))return false;await resyncAll();await kvSet('view',sig);return true}
 const Sync={busy:false,again:false,t:null,state:'',
   soon(){clearTimeout(this.t);this.t=setTimeout(()=>this.run(),400)},
   async run(){if(!SERVER)return;if(this.busy){this.again=true;return}this.busy=true;let changed=false;
@@ -59,7 +64,7 @@ const Sync={busy:false,again:false,t:null,state:'',
     try{r=await api('docs',{docs:chunk.map(o=>({store:o.store,id:o.id,data:o.data}))},signal)}
     catch(e){if(![400,403,413].includes(e.status))throw e;
       if(chunk.length>1){for(const o of chunk)await this.send([o]);return}
-      const o=chunk[0];await DB.del('outbox',o.k);await keepRejected(o,e.message);if(STORE[o.store]){await DB.del(o.store,o.id);memDel(o.store,o.id)}await kvSet('lastSync',0);badge();
+      const o=chunk[0];await DB.del('outbox',o.k);await keepRejected(o,e.message);if(STORE[o.store]){await DB.del(o.store,o.id);memDel(o.store,o.id)}await resyncAll();badge();
       if(strict)throw e;alert(`저장되지 않은 기록이 있어요: ${e.message}
 
 내용은 지우지 않고 '저장 실패'에 보관했어요. 화면 위 '저장 실패'를 눌러 확인하세요.`);return}
@@ -67,11 +72,9 @@ const Sync={busy:false,again:false,t:null,state:'',
     for(const d of r.saved)await applyDoc(d)},
   /* 처음 한 쪽은 마지막 동기화 1분 전부터 다시 받음: 동시에 저장된 기록은 늦게 확정돼도 더 앞선 시각을 달고
      들어올 수 있어서, 겹쳐 받지 않으면 다른 기기에 영영 안 보일 수 있음 (같은 내용은 applyDoc에서 건너뜀) */
-  async pull(){let last=(await kvGet('lastSync'))||0,view=await kvGet('view');let since=last?Math.max(0,last-60000):0,changed=false,more=true;
+  async pull(){let last=(await kvGet('lastSync'))||0;let since=last?Math.max(0,last-60000):0,changed=false,more=true;
     while(more){const from=since,r=await api('sync?since='+since);for(const d of r.docs)if(await applyDoc(d))changed=true;since=r.cursor;more=r.more;
-      /* 볼 수 있는 범위(역할·권한·감시단에게 보내는 칸)가 바뀜: 기록 자체는 그대로라 '바뀐 것만' 받아서는 옛 사본이 남음 → 처음부터 다시.
-         중간에 끊겨도 다음에 이어지게 lastSync를 먼저 0으로 */
-      if(r.view&&r.view!==view){view=r.view;if(from){last=0;since=0;more=true;await kvSet('lastSync',0)}await kvSet('view',view)}
+      if(await viewChanged(r.view)&&from){last=0;since=0;more=true}
       if(r.perms&&ME&&JSON.stringify(r.perms)!==JSON.stringify(ME.perms)){ME.perms=r.perms;await kvSet('me',ME);changed=true;if(typeof renderNav==='function')renderNav()}} // 권한이 바뀌면 화면에 바로
     await kvSet('lastSync',Math.max(since,last));return changed}
 };
@@ -160,7 +163,7 @@ async function authGate(){
   if(location.hash==='#join')history.replaceState(null,'',location.pathname);
   if(u.mustChange)u=await authScreen('pw');
   const prev=await kvGet('me');let reset=false;
-  if(!prev||prev.id!==u.id||prev.role!==u.role){for(const s of [...STORE_NAMES,'outbox'])await DB.putMany(s,[],true);await kvSet('lastSync',0);reset=true}
+  if(!prev||prev.id!==u.id||prev.role!==u.role){for(const s of [...STORE_NAMES,'outbox'])await DB.putMany(s,[],true);await resyncAll();reset=true}
   await kvSet('me',u);applyMe(u);return reset;
 }
 async function logout(){try{await pushOff()}catch(e){}/* 이 기기 알림도 끊음: 다른 사람이 로그인해도 내 알림이 오지 않게 */try{await api('logout',{})}catch(e){}await kvSet('me',null);location.reload()}

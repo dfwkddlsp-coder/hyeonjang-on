@@ -6,6 +6,7 @@
 //        watcher 감시단 — 권한 설정 + 고정 규칙(lib/watcher.js: 보는 칸 제한·본인 기록만·대장 못 고침)
 // 코드로 고정된 것: 운영자는 전부 · 운영자 계정은 운영자만 만들고 고침(routes/users.js) ·
 //   '본인 장비' = 운전원 연락처가 로그인 번호와 같거나 직접 추가한 장비
+import { sha256 } from './crypto.js';
 import { fail } from './http.js';
 import { SETTING_GROUPS, can, permsOf } from './perms.js';
 import { WATCHER_HIDE, WCH_ID, checkWatcherWrite, isWatcher, redactFor, watcherSees, watcherView } from './watcher.js';
@@ -58,11 +59,7 @@ export async function syncStoreFilter(env, u) {
 
 /** Short signature of what this user may receive (role, permissions, watcher fields). Sync only sends changed rows, so when the
  *  visible range changes but the rows do not, devices would keep old copies: the client refetches everything when this changes. */
-export async function viewSig(env, u) {
-  const s = [u.role, [...(await permsOf(env, u))].sort().join(','), isWatcher(u) ? watcherView() : ''].join('|');
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return [...new Uint8Array(b).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
-}
+export const viewSig = async (u, perms) => (await sha256([u.role, [...perms].sort().join(','), isWatcher(u) ? watcherView() : ''].join('|'))).slice(0, 16);
 
 /** Row-level filter on sync results (rows straight from the docs table). */
 export async function syncRowFilter(env, u) {

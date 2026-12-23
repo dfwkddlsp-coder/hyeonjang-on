@@ -20,15 +20,15 @@ async function sync({ req, env, url }) {
   const rows = r.results.slice(0, SYNC_PAGE);
   /* 더는 볼 수 없게 된 줄(예: 장비 대장의 운전원 연락처가 바뀌어 남의 장비가 됨)은 '지움'으로 보내 기기에 남은 옛 사본을 치움.
      안 보내면 폰은 옛 사본을 계속 '내 장비'로 보여 주고, 저장하면 서버가 '본인 장비만'으로 막음. 지움은 그 기기 사본만 지우고 서버 기록은 그대로 */
-  const ok = await syncRowFilter(env, u), cut = redactFor(u);
+  const ok = await syncRowFilter(env, u), cut = redactFor(u), perms = [...(await permsOf(env, u))];
   return json({
     docs: rows.map((d) => (d.deleted || ok(d)
       ? { store: d.store, id: d.id, deleted: !!d.deleted, updatedAt: d.updated_at, data: d.deleted ? null : cut(d.store, JSON.parse(d.data)) }
       : { store: d.store, id: d.id, deleted: true, updatedAt: d.updated_at, data: null })),
     cursor: rows.length ? rows[rows.length - 1].updated_at : since, // advance past hidden rows too
     more: r.results.length > SYNC_PAGE,
-    perms: [...(await permsOf(env, u))],
-    view: await viewSig(env, u), // 볼 수 있는 범위가 바뀌면 달라짐 → 폰이 처음부터 다시 받음
+    perms,
+    view: await viewSig(u, perms), // 볼 수 있는 범위가 바뀌면 달라짐 → 폰이 처음부터 다시 받음
   });
 }
 
