@@ -154,7 +154,7 @@ function svPaperPrintDialog(){
 {const f=R.settings;R.settings=(...a)=>{f(...a);const dc=$('#dcBox');if(!dc||!can('set.forms')||!docCats().some(c=>catType(c)==='risk'))return;
   const c=riskCfg(),n=t=>t.split('\n').filter(x=>x.trim()).length;
   const fold=document.createElement('details');fold.className='card sfold';fold.dataset.sc='forms';fold.id='rkSet';
-  fold.innerHTML=`<summary><b>위험성평가</b><span>동 ${n(c.places)} · 위험요인 ${n(c.kinds)} · 설문 질문 ${c.q.length} · 언어 ${c.langs.length}</span></summary><div></div>`;
+  fold.innerHTML=`<summary><b>위험성평가</b><span>동 ${n(c.places)} · 분류 ${c.cls.length} · 재해 형태 ${n(c.kinds)} · 설문 질문 ${c.q.length} · 언어 ${c.langs.length}</span></summary><div></div>`;
   const anchor=$('#fmFold')||$('#hlBox').closest('.card');if($('#fmFold'))anchor.before(fold);else anchor.after(fold);bindRiskSettings($('div',fold))}}
 function bindRiskSettings(card){
   const c=riskCfg();let Q=c.q.map(q=>({...q,opts:(q.opts||[]).slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null})),langs=c.langs.slice(),TRS=JSON.parse(JSON.stringify(c.tr||{}));
@@ -162,7 +162,9 @@ function bindRiskSettings(card){
   const draw=()=>{const ss=RISK.strings({q:Q}),miss=l=>ss.filter(s=>!RISK.tr({tr:TRS},l,s)).length;
     card.innerHTML=`<div class="small muted">이미 연 설문은 바뀌지 않습니다.</div>
      <label class="f">작업장 동 목록 (한 줄에 하나)</label><textarea class="inp" id="rsP" rows="4">${h(c.places)}</textarea>
-     <label class="f">위험요인 빠른 선택 (한 줄에 하나)</label><textarea class="inp" id="rsK" rows="4">${h(c.kinds)}</textarea>
+     <label class="f">위험요인 분류 <span class="muted">(순회 평가, 4가지 고정 · 이름·짧은 이름·살펴볼 것만 고침)</span></label>
+     ${c.cls.map((x,i)=>`<div class="grid" style="grid-template-columns:1fr 110px;gap:8px;margin-top:${i?12:0}px"><input class="inp" data-ct="${i}" value="${h(x.t)}" placeholder="이름"><input class="inp" data-cs="${i}" value="${h(x.s)}" placeholder="짧은 이름"></div><textarea class="inp" data-cl="${i}" rows="2" style="margin-top:6px" placeholder="살펴볼 것 (한 줄에 하나, 비워도 됨)">${h(x.look)}</textarea>`).join('')}
+     <label class="f">재해 형태 <span class="muted">(위험요인 이름 빠른 선택, 한 줄에 하나)</span></label><textarea class="inp" id="rsK" rows="4">${h(c.kinds)}</textarea>
      <label class="f">설문 질문 <span class="muted">(업체·공종·이름·서명은 늘 맨 위·아래에 나옴)</span></label>
      <div class="s-list">${Q.map((q,i)=>{const p=q.if&&Q.find(x=>x.id===q.if.id);const cond=p?` · ${h(p.no||'')} 「${h((p.opts||[])[q.if.v[0]]||'')}」일 때만`:'';
        return `<button type="button" class="s-row" data-qe="${i}"><span class="s-m"><b>${q.no?h(q.no)+'. ':''}${h(q.t)}</b><small>${types[q.type]}${q.type==='text'?'':' · '+h(q.opts.join(' / '))}${q.req?' · 꼭 답함':''}${cond}</small></span><i class="s-chev"></i></button>`}).join('')}</div>
@@ -170,14 +172,15 @@ function bindRiskSettings(card){
      <label class="f">설문 언어 (처음에 켜져 있음)</label><div class="chips">${RISK.LANGS.map(([l,n])=>`<button type="button" class="chip${langs.includes(l)?' on':''}" data-sl="${l}" ${l==='ko'?'disabled':''}>${h(n)}</button>`).join('')}</div>
      <label class="f">번역 <span class="muted">(한국어 문장마다, 비면 한국어로 나옴)</span></label><div class="chips">${RISK.LANGS.slice(1).map(([l,n])=>{const m=miss(l);return `<button type="button" class="chip" data-tl="${l}">${h(n)}${m?` · <b style="color:var(--bad)">빈 칸 ${m}</b>`:''}</button>`}).join('')}</div>
      <div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" id="rsReset">기본 질문으로</button><span class="grow"></span><button type="button" class="btn sm" id="rsSave">위험성평가 설정 저장</button></div>`;
-    const sync=()=>{c.kinds=$('#rsK',card).value;c.places=$('#rsP',card).value};
+    const sync=()=>{c.kinds=$('#rsK',card).value;c.places=$('#rsP',card).value;
+      c.cls=c.cls.map((x,i)=>({...x,t:$(`[data-ct="${i}"]`,card).value.trim()||x.t,s:$(`[data-cs="${i}"]`,card).value.trim()||x.s,look:$(`[data-cl="${i}"]`,card).value.trim()}))};
     $$('[data-qe]',card).forEach(x=>x.onclick=()=>{sync();qDialog(+x.dataset.qe)});
     $('#rsQAdd',card).onclick=()=>{sync();qDialog(Q.length,true)};
     $$('[data-sl]',card).forEach(x=>x.onclick=()=>{const l=x.dataset.sl;langs=langs.includes(l)?langs.filter(y=>y!==l):[...langs,l];x.classList.toggle('on')});
     $$('[data-tl]',card).forEach(x=>x.onclick=()=>{sync();trDialog(x.dataset.tl)});
-    $('#rsReset',card).onclick=()=>{if(!confirm('설문 질문을 기본으로 되돌릴까요? (번역 고친 것은 남음)'))return;Q=RISK.Q.map(q=>({...q,opts:q.opts.slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null}));draw()};
+    $('#rsReset',card).onclick=()=>{sync();if(!confirm('설문 질문을 기본으로 되돌릴까요? (번역 고친 것은 남음)'))return;Q=RISK.Q.map(q=>({...q,opts:q.opts.slice(),if:q.if?{...q.if,v:q.if.v.slice()}:null}));draw()};
     $('#rsSave',card).onclick=async()=>{sync();if(Q.some(q=>!q.t||(q.type!=='text'&&q.opts.length<2)))return toast('질문 내용과 보기(2개 이상)를 넣으세요');
-      S.risk={kinds:c.kinds.trim(),places:c.places.trim(),langs,q:Q.map(q=>({id:q.id,no:q.no||'',t:q.t,type:q.type,opts:q.type==='text'?[]:q.opts,req:!!q.req,...(q.if?{if:q.if}:{})})),tr:TRS};
+      S.risk={cls:c.cls.map(({id,t,s,look})=>({id,t,s,look})),kinds:c.kinds.trim(),places:c.places.trim(),langs,q:Q.map(q=>({id:q.id,no:q.no||'',t:q.t,type:q.type,opts:q.type==='text'?[]:q.opts,req:!!q.req,...(q.if?{if:q.if}:{})})),tr:TRS};
       await saveSettings();if(SERVER)await queueShared();toast('위험성평가 설정을 저장했습니다')}};
   /* 질문 하나 고치기: 번호·내용·답 방식·보기·꼭 답함·보이는 조건, 위/아래로, 삭제. 창 확인 뒤 [위험성평가 설정 저장]으로 저장 */
   const qDialog=(i,isNew)=>{const q=isNew?{id:'q'+uid().slice(0,6),no:String(Q.filter(x=>x.no).length+1),t:'',type:'one',opts:['예','보통','아니오'],req:false,if:null}:Q[i],prev=(isNew?Q:Q.slice(0,i)).filter(p=>p.type!=='text'&&p.opts.length);

@@ -68,7 +68,7 @@ export const PERM_KEYS = new Set(PERMS.map((p) => p[0]));
 export const SETTING_GROUPS = {
   'set.site': ['site', 'periodMonths', 'vtypes', 'levels', 'alcMode', 'alc', 'alcMsg', 'vulnAge', 'dash', 'bp', 'schedPm'],
   'set.forms': ['docCats', 'forms', 'homeLayout', 'risk', 'watch'],
-  'set.eqform': ['eqItems', 'eqCheckItems', 'eqForms', 'eqExclude'],
+  'set.eqform': ['eqItems', 'eqCheckItems', 'eqForms', 'eqFormsAdded', 'eqExclude'],
   'set.excel': ['colAlias'],
   'set.guide': ['guide'],
   'set.users': ['joinOpen'],

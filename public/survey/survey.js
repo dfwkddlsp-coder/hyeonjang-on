@@ -49,7 +49,7 @@
     $$('[data-l]').forEach(b=>b.onclick=()=>{save();lang=b.dataset.l;localStorage.setItem('hjon-sv-lang',lang);draw()});
     $$('select[data-k]').forEach(s=>s.onchange=()=>{save();st[s.dataset.k]=s.value;if(s.dataset.k==='company'){st.job='';st.job2=''}draw()});
     $$('[data-o]').forEach(b=>b.onclick=()=>{save();const [qid,i]=[b.dataset.o.split(':')[0],+b.dataset.o.split(':')[1]],q=F.form.q.find(x=>x.id===qid);
-      if(q.type==='one')st.ans[qid]=st.ans[qid]===i?undefined:i;else{const a=new Set(st.ans[qid]||[]);a.has(i)?a.delete(i):a.add(i);st.ans[qid]=[...a].sort((x,y)=>x-y)}draw()});
+      if(q.type==='one')st.ans[qid]=st.ans[qid]===i?undefined:i;else{const a=new Set(st.ans[qid]||[]),na=q.opts.indexOf('해당 없음');a.has(i)?a.delete(i):a.add(i);/* 「해당 없음」은 다른 답과 함께 못 고름 */if(a.has(i)&&na>=0){if(i===na){a.clear();a.add(i)}else a.delete(na)}st.ans[qid]=[...a].sort((x,y)=>x-y)}draw()});
     sig=pad($('.sig'),sig&&sig.data());
     $('#clr').onclick=()=>sig.clear();
     $('#go').onclick=send;

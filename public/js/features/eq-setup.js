@@ -34,7 +34,7 @@ function bindEqForms(){const box=$('#efBox');if(!box)return;let L=eqForms().map(
     $('#efReset',box).onclick=()=>{if(!confirm('장비별 양식을 처음 기본값(크레인·지게차·고소작업차·항타기·도저·천공기)으로 되돌릴까요?'))return;L=EQF_DEF.map(f=>({...f}));render()};
     $('#efSave',box).onclick=async()=>{if(L.some(f=>!f.name.trim()))return toast('양식 이름을 입력하세요');
       const clean=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
-      S.eqForms=L.map(f=>({k:f.k,name:f.name.trim(),match:f.match.trim(),items:clean(f.items),photos:clean(f.photos)}));S.eqExclude=$('#efEx',box).value.trim();
+      S.eqForms=L.map(f=>({k:f.k,name:f.name.trim(),match:f.match.trim(),items:clean(f.items),photos:clean(f.photos)}));S.eqFormsAdded=[...new Set([...(Array.isArray(S.eqFormsAdded)?S.eqFormsAdded:[]),...EQF_NEW])];S.eqExclude=$('#efEx',box).value.trim();
       await saveSettings();if(SERVER)await queueShared();toast('장비 양식 저장됨')}};
   render()}
 
