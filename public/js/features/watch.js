@@ -4,9 +4,15 @@
 // 마감 = 오전·오후 지적(사진) 최소 건수(설정, 기본 2·2). 하루 6건까지 (출력 한 장). 권한: watch.view 보기 · watch.add 본인 일지
 'use strict';
 const WL_ACTS=['즉시 시정','관리자 보고','작업 중지'],WL_MAX=6,WL_LN=5,WL_NO='①②③④⑤⑥';
-const WL_DEF={kinds:'안전모\n안전대\n개구부\n추락방호\n장비 유도\n화기 감시\n정리정돈\n기타',high:'고소작업\n중량물 인양\n화기작업\n밀폐공간\n굴착\n전기\n장비 작업\n해체',
+const WL_DEF={kinds:'안전모\n안전대\n개구부\n추락방호\n장비 유도\n화기 감시\n정리정돈\n기타',high:'고소작업\n중량물 인양\n화기작업\n밀폐공간\n굴착\n전기\n장비 작업\n설치/해체',
   weather:'맑음\n흐림\n비\n눈\n바람',dongs:'5301동\n5302동\n5303동\n5304동\n5305동\n5306동\n5307동\n5308동\n5309동\n5310동\n5311동',hours:'07:00~17:00',minAm:2,minPm:2};
-const wlCfg=()=>({...WL_DEF,...(S.watch||{})});
+/* 2026-12-24 고위험 작업 '해체' → '설치/해체' (저장된 설정에도). '기타'는 목록과 따로 늘 맨 끝 + 직접 입력 */
+const wlCfg=()=>{const c={...WL_DEF,...(S.watch||{})};c.high=String(c.high||'').split('\n').map(s=>s.trim()==='해체'?'설치/해체':s).join('\n');return c};
+const WL_ETC='기타',WL_SUB='부대동',wlHigh=a=>[...new Set((a||[]).map(x=>x==='해체'?'설치/해체':x))];
+/* 시간은 근무시간 안에서 30분 단위로 고름 */
+const wlTimes=v=>{const m=String(wlCfg().hours).match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/),a=m?+m[1]*60+ +m[2]:420,b=m?+m[3]*60+ +m[4]:1020,L=[];
+  for(let t=Math.floor(a/30)*30;t<=b;t+=30)L.push(pad(Math.floor(t/60))+':'+pad(t%60));if(v&&!L.includes(v))L.push(v);return L.sort()};
+const wlNear=()=>{const n=nowLocal().slice(11,16),L=wlTimes();return L.filter(t=>t<=n).pop()||L[0]};
 const wlList=k=>String(wlCfg()[k]||'').split('\n').map(s=>s.trim()).filter(Boolean);
 const watchOf=cat=>WL.filter(r=>r.cat===cat).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
 const wlAm=t=>(t||'')<'12:00';
@@ -26,10 +32,12 @@ R.watch=C=>{
    <div class="row" style="gap:8px;margin:8px 0 16px"><span class="small muted grow">다른 날 일지 쓰기·고치기</span><input class="inp" type="date" id="wlDay" max="${td}" style="width:auto"></div>`:''}
    <div class="hm-sec"><h2>일지</h2><span>${all.length}건</span></div>
    <div class="card list">${all.slice(0,lim).map(wlRow).join('')||'<div class="empty">아직 일지가 없습니다</div>'}
-   ${all.length>lim?'<button class="btn sm line" id="wlMore" style="margin-top:8px">더 보기</button>':''}</div>`;
+   ${all.length>lim?'<button class="btn sm line" id="wlMore" style="margin-top:8px">더 보기</button>':''}</div>
+   ${all.length&&can('print')?'<button class="btn sm line" id="wlPrint" style="margin-top:8px"><i class="i i-print"></i> 일지 출력 (날짜 고르기)</button>':''}`;
   const tb=$('#wlToday');if(tb)tb.onclick=()=>wlOpen(C,td);
   const dy=$('#wlDay');if(dy)dy.onchange=()=>{if(dy.value)wlOpen(C,dy.value)};
   const mb=$('#wlMore');if(mb)mb.onclick=()=>{R.watch.more=true;R.watch(C)};
+  const pb=$('#wlPrint');if(pb)pb.onclick=()=>wlPrintDlg(all);
   $$('[data-wl]').forEach(el=>el.onclick=()=>wlView(C,el.dataset.wl));
 };
 function wlRow(r){const c=wlCnt(r);
@@ -38,7 +46,7 @@ function wlRow(r){const c=wlCnt(r);
 function wlOpen(C,date){
   if(!can('watch.add'))return toast('일지를 쓸 권한이 없습니다');
   const id=`wl-${C.k}-${ME.id}-${date}`,r=WL.find(x=>x.id===id);
-  wlForm(C,r?JSON.parse(JSON.stringify(r)):{id,cat:C.k,uid:ME.id,name:ME.name||S.inspector||'',date,hours:wlCfg().hours,weather:'',high:[],works:'',note:'',items:[],done:false});
+  wlForm(C,r?{...JSON.parse(JSON.stringify(r)),high:wlHigh(r.high)}:{id,cat:C.k,uid:ME.id,name:ME.name||S.inspector||'',date,hours:wlCfg().hours,weather:'',high:[],works:'',note:'',items:[],done:false});
 }
 async function wlPut(o){
   o.items.sort((a,b)=>(a.t||'').localeCompare(b.t||''));
@@ -69,25 +77,33 @@ function wlForm(C,o){
    <div class="card wl-fix"><div><span>현장</span><b>${h(S.site||'')}</b></div><div><span>성명</span><b>${h(o.name)}</b></div>
      <div><span>일자</span><b>${h(o.date)} (${wlDay(o.date)})</b></div><div><span>근무시간</span><b>${h(o.hours)}</b></div></div>
    <label class="f">날씨</label>${chips('wlW',wlList('weather'),w=>o.weather===w)}
-   <label class="f">고위험 작업 <span class="muted">(여러 개)</span></label>${chips('wlH',[...new Set([...wlList('high'),...o.high])],w=>o.high.includes(w))}
+   <label class="f">고위험 작업 <span class="muted">(여러 개)</span></label>${chips('wlH',[...new Set([...wlList('high'),...o.high])].filter(w=>w!==WL_ETC).concat(WL_ETC),w=>o.high.includes(w))}
+   <input class="inp" id="wlHx" value="${h(o.highEtc||'')}" placeholder="기타 고위험 작업 내용" style="margin-top:8px;${o.high.includes(WL_ETC)?'':'display:none'}">
    <label class="f">주요 작업</label><textarea class="inp" id="wlWk" rows="2" placeholder="예) OO건설 형틀 5302동 12F">${h(o.works)}</textarea>
    <div class="hm-sec" style="margin-top:20px"><h2>지적 및 조치</h2><span>${o.items.length}건</span></div>
    ${wlPills(o)}
    ${o.items.map((x,i)=>wlBlk(x,i,true)).join('')}
    <button type="button" class="btn line" id="wlAdd" style="width:100%" ${full?'disabled':''}><i class="i i-camera"></i> ${full?`하루 ${WL_MAX}건까지 (출력 한 장)`:'지적 추가'}</button>
    <label class="f" style="margin-top:16px">순찰 내용 및 특이사항</label><textarea class="inp" id="wlNote" rows="3">${h(o.note)}</textarea>
+   <label class="f" style="margin-top:16px">작성자 서명 <span class="muted">(마감할 때 꼭 필요)</span></label><div id="wlSig"></div>
    <div class="grid g2" style="gap:8px;margin-top:16px">${o.done?'<button class="btn" id="wlDone" style="grid-column:1/-1">저장</button>':'<button class="btn line" id="wlSave">저장 (작성 중)</button><button class="btn" id="wlDone">마감</button>'}</div>`,b=>{
     let dirty=false;b.addEventListener('input',()=>dirty=true);
+    /* 서명: 저장된 서명(없으면 설정의 내 서명)을 미리 그려 둠. 손대지 않으면 그대로 두고, 새로 그리거나 지우면 그걸로 */
+    const sigHost=$('#wlSig',b),sp=sigPad(sigHost,'작성자 서명',o.sign||S.mySig);let signed=false;
+    sigHost.addEventListener('pointerdown',()=>{signed=true;dirty=true},{capture:true});$('.sig button',sigHost).addEventListener('click',()=>{signed=true;dirty=true});
     MODAL_GUARD=()=>!dirty||confirm('저장하지 않은 내용이 사라집니다. 닫을까요?');
     $$('#wlW .chip',b).forEach(c=>c.onclick=()=>{dirty=true;$$('#wlW .chip',b).forEach(x=>x.classList.toggle('on',x===c&&!x.classList.contains('on')))});
-    $$('#wlH .chip',b).forEach(c=>c.onclick=()=>{dirty=true;c.classList.toggle('on')});
-    const collect=()=>{const w=$('#wlW .chip.on',b);o.weather=w?w.dataset.v:'';o.high=$$('#wlH .chip.on',b).map(x=>x.dataset.v);o.works=$('#wlWk',b).value.trim();o.note=$('#wlNote',b).value.trim()};
+    $$('#wlH .chip',b).forEach(c=>c.onclick=()=>{dirty=true;c.classList.toggle('on');if(c.dataset.v===WL_ETC){const x=$('#wlHx',b);x.style.display=c.classList.contains('on')?'':'none';if(x.style.display==='')x.focus()}});
+    const collect=()=>{const w=$('#wlW .chip.on',b);o.weather=w?w.dataset.v:'';o.high=$$('#wlH .chip.on',b).map(x=>x.dataset.v);o.highEtc=o.high.includes(WL_ETC)?$('#wlHx',b).value.trim():'';o.works=$('#wlWk',b).value.trim();o.note=$('#wlNote',b).value.trim()};
     $$('[data-wi]',b).forEach(el=>el.onclick=()=>{collect();wlItemForm(C,o,+el.dataset.wi)});
     $('#wlAdd',b).onclick=()=>{collect();wlItemForm(C,o,-1)};
     const save=async(done,btn)=>{collect();
       if(done&&!o.weather)return toast('날씨를 고르세요');
+      if(done&&o.high.includes(WL_ETC)&&!o.highEtc)return toast('기타 고위험 작업 내용을 적어 주세요');
       if(done&&!wlOk(o)){const g=wlCfg();return toast(`마감하려면 오전 ${g.minAm}건 · 오후 ${g.minPm}건 이상 사진이 있어야 합니다`)}
-      o.done=done;if(done&&!o.sign&&S.mySig)o.sign=S.mySig;
+      const sign=signed?sp.data():o.sign||S.mySig||'';
+      if(done&&!sign){sigHost.scrollIntoView({block:'center',behavior:'smooth'});return toast('마감하려면 작성자 서명을 해 주세요')}
+      o.sign=sign;o.done=done;
       btn.disabled=true;try{await wlPut(o);MODAL_GUARD=null;closeModal();toast(done?'마감했습니다':'저장했습니다');R.plans()}catch(x){btn.disabled=false;toast(x.message)}};
     const sb=$('#wlSave',b);if(sb)sb.onclick=()=>save(false,sb);
     const db=$('#wlDone',b);db.onclick=()=>save(true,db);
@@ -96,21 +112,23 @@ function wlForm(C,o){
 
 /* ---------- 지적 추가·고치기: 조치를 먼저 고르면 입력 칸이 바뀜 ---------- */
 function wlItemForm(C,o,i){
-  const x=i>=0?JSON.parse(JSON.stringify(o.items[i])):{id:uid(),t:nowLocal().slice(11,16),dong:'',spot:'',co:'',act:'즉시 시정',kind:'',bp:'',bl:[''],ap:'',al:[''],ph:'',L:[{k:'',x:''}]};
+  const x=i>=0?JSON.parse(JSON.stringify(o.items[i])):{id:uid(),t:wlNear(),dong:'',spot:'',co:'',act:'즉시 시정',kind:'',bp:'',bl:[''],ap:'',al:[''],ph:'',L:[{k:'',x:''}]};
   x.bl=x.bl&&x.bl.length?x.bl:[''];x.al=x.al&&x.al.length?x.al:[''];x.L=x.L&&x.L.length?x.L:[{k:'',x:''}];
-  const kinds=wlList('kinds'),dongs=[...new Set([...wlList('dongs'),...(x.dong?[x.dong]:[])])];
+  const kinds=wlList('kinds'),dongs=wlList('dongs'),sub=!!x.dong&&!dongs.includes(x.dong);
   const spots=[...new Set(WL.flatMap(r=>(r.items||[]).map(y=>y.spot)).filter(Boolean))];
   openModal(i>=0?'지적 고치기':'지적 추가',`
    <label class="f">조치</label><div class="chips" id="wiA">${WL_ACTS.map(a=>`<button type="button" class="chip${a===x.act?' on':''}" data-v="${h(a)}">${h(a)}</button>`).join('')}</div>
-   <div class="grid g2" style="gap:8px"><div><label class="f">시간 <span class="muted" id="wiAm"></span></label><input class="inp" type="time" id="wiT" value="${h(x.t)}"></div>
+   <div class="grid g2" style="gap:8px"><div><label class="f">시간 <span class="muted" id="wiAm"></span></label><select class="inp" id="wiT">${wlTimes(x.t).map(t=>`<option ${t===x.t?'selected':''}>${t}</option>`).join('')}</select></div>
      <div><label class="f">업체</label>${comboHtml('wiCo','company',x.co,'업체명 직접 입력')}</div></div>
-   <div class="grid g2" style="gap:8px"><div><label class="f">동</label><select class="inp" id="wiD"><option value="">동 고르기</option>${dongs.map(d=>`<option ${d===x.dong?'selected':''}>${h(d)}</option>`).join('')}</select></div>
+   <div class="grid g2" style="gap:8px"><div><label class="f">동</label><select class="inp" id="wiD"><option value="">동 고르기</option>${dongs.map(d=>`<option ${d===x.dong?'selected':''}>${h(d)}</option>`).join('')}<option value="${WL_SUB}" ${sub?'selected':''}>${WL_SUB} (직접 입력)</option></select>
+       <input class="inp" id="wiDx" value="${sub&&x.dong!==WL_SUB?h(x.dong):''}" placeholder="예) 관리동, 경비실" style="margin-top:6px;${sub?'':'display:none'}"></div>
      <div><label class="f">층 · 장소</label><input class="inp" id="wiS" list="wiSl" value="${h(x.spot)}" placeholder="예) 3F 계단실"><datalist id="wiSl">${spots.map(p=>`<option value="${h(p)}">`).join('')}</datalist></div></div>
    <div id="wiBody"></div>
    <div class="row" style="gap:8px;margin-top:16px">${i>=0?'<button type="button" class="btn line" id="wiDel">빼기</button>':''}<button type="button" class="btn line grow" id="wiBack">일지로</button><button type="button" class="btn grow" id="wiOk">저장</button></div>`,b=>{
     MODAL_GUARD=()=>confirm('이 지적은 저장되지 않습니다. 닫을까요?');
     bindCombos(b);
-    const am=()=>{$('#wiAm',b).textContent='· '+(wlAm($('#wiT',b).value)?'오전':'오후')};$('#wiT',b).oninput=am;am();
+    const am=()=>{$('#wiAm',b).textContent='· '+(wlAm($('#wiT',b).value)?'오전':'오후')};$('#wiT',b).onchange=am;am();
+    $('#wiD',b).onchange=e=>{const s=e.target.value===WL_SUB,x2=$('#wiDx',b);x2.style.display=s?'':'none';if(s)x2.focus()};
     let gb=null,ga=null,gp=null;
     const grab=()=>{const v=s=>$$(s,b).map(e=>e.value.trim());
       if(x.act==='즉시 시정'){x.kind=$('#wiK',b).value;x.bl=v('[data-bl]');x.al=v('[data-al]');x.bp=(gb()[0]||{}).src||'';x.ap=(ga()[0]||{}).src||''}
@@ -138,7 +156,7 @@ function wlItemForm(C,o,i){
     const del=$('#wiDel',b);if(del)del.onclick=async()=>{if(!confirm('이 지적을 일지에서 뺄까요?'))return;const keep=o.items.slice();o.items.splice(i,1);
       try{await wlPut(o);back()}catch(e){o.items=keep;toast(e.message)}};
     $('#wiOk',b).onclick=async()=>{grab();
-      x.t=$('#wiT',b).value;x.co=$('#wiCo',b).value.trim();x.dong=$('#wiD',b).value;x.spot=$('#wiS',b).value.trim();
+      x.t=$('#wiT',b).value;x.co=$('#wiCo',b).value.trim();x.dong=$('#wiD',b).value===WL_SUB?($('#wiDx',b).value.trim()||WL_SUB):$('#wiD',b).value;x.spot=$('#wiS',b).value.trim();
       const fix=x.act==='즉시 시정',rec=fix?{id:x.id,t:x.t,dong:x.dong,spot:x.spot,co:x.co,act:x.act,kind:x.kind,bp:x.bp,bl:x.bl.filter(Boolean),ap:x.ap,al:x.al.filter(Boolean)}
         :{id:x.id,t:x.t,dong:x.dong,spot:x.spot,co:x.co,act:x.act,ph:x.ph,L:x.L.filter(l=>l.x)};
       const miss=!rec.t?'시간':!rec.co?'업체':!(rec.dong||rec.spot)?'장소':fix?(!rec.kind?'항목':!rec.bp?'조치 전 사진':!rec.bl.length?'조치 전 내용':!rec.ap?'조치 후 사진':!rec.al.length?'조치 후 내용':''):(!rec.ph?'사진':!rec.L.length?'지적 내용':rec.L.some(l=>!l.k)?'내용 줄의 항목':'');
@@ -154,7 +172,7 @@ function wlView(C,id){
   const r=WL.find(x=>x.id===id);if(!r)return;
   openModal('안전감시단 일지',`<div class="row" style="gap:8px;margin-bottom:8px"><div class="grow"><b style="font-size:17px">${h(r.date)} (${wlDay(r.date)}) · ${h(r.name||'')}</b>
      <div class="small muted">${h(r.hours||'')}${r.weather?' · '+h(r.weather):''} · ${r.done?'마감':'작성 중'}</div></div></div>
-   ${(r.high||[]).length?`<div class="small" style="margin-bottom:6px"><span class="muted">고위험 작업</span> ${r.high.map(h).join(', ')}</div>`:''}
+   ${(r.high||[]).length?`<div class="small" style="margin-bottom:6px"><span class="muted">고위험 작업</span> ${wlHigh(r.high).map(x=>h(x===WL_ETC&&r.highEtc?`기타(${r.highEtc})`:x)).join(', ')}</div>`:''}
    ${r.works?`<div class="small" style="margin-bottom:12px"><span class="muted">주요 작업</span><br>${nl(r.works)}</div>`:''}
    <div class="hm-sec"><h2>지적 및 조치</h2><span>${(r.items||[]).length}건</span></div>
    ${(r.items||[]).map((x,i)=>wlBlk(x,i,false)).join('')||'<div class="card empty">지적 없음</div>'}

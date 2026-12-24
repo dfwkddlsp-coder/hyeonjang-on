@@ -675,6 +675,11 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .rk-bar .tr{height:8px;border-radius:4px;background:var(--chip)}.rk-bar .tr i{display:block;height:8px;border-radius:4px;background:var(--pri)}
 .rk-qr{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.rk-qr .q{width:min(260px,70vw);background:#fff;border-radius:12px;padding:8px}.rk-qr .q svg{width:100%;height:auto;display:block}
 .rk-big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.wl-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.wl-cal .h{font-size:12px;color:var(--sub);text-align:center;padding:4px 0}
+.wl-cal button{border:0;background:var(--chip);border-radius:8px;height:44px;font:inherit;font-size:14px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;cursor:pointer;padding:0}
+.wl-cal button small{font-size:11px;font-weight:800;color:var(--pri)}
+.wl-cal button.td{font-weight:800}.wl-cal button.on{background:var(--pri);color:#fff}.wl-cal button.on small{color:#fff}.wl-cal button:disabled{opacity:.35;cursor:default}
 .rk-cls{background:var(--chip);border-radius:12px;padding:12px;margin-top:8px}
 .rk-clh{display:flex;align-items:center;gap:8px}.rk-clh b{font-size:16px}.rk-clh span{margin-left:auto;font-size:13px;font-weight:700;color:var(--sub)}.rk-clh span.on{color:var(--pri)}
 .seg.rk-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.seg.rk-seg button{padding:8px 2px;font-size:13px;min-width:0}
@@ -748,7 +753,8 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .doc.wl .c{text-align:center}
 .doc.wl b{font-weight:700}
 .doc.wl .head{position:relative;height:20mm;margin-bottom:2.4mm}
-.doc.wl h1{position:absolute;left:0;right:40mm;top:0;bottom:0;margin:0;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:.3em}
+.doc.wl .logo{position:absolute;left:0;top:50%;transform:translateY(-50%);height:13mm;max-width:34mm;object-fit:contain}
+.doc.wl h1{position:absolute;left:36mm;right:40mm;top:0;bottom:0;margin:0;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:.3em}
 .doc.wl .appr{position:absolute;right:0;top:0;width:38.6mm}
 .doc.wl .appr th{height:5mm;font-size:8pt}
 .doc.wl .appr td{height:15mm;text-align:center;font-size:8pt;color:#6e6b64;position:relative}
@@ -770,8 +776,8 @@ body.nav-open #navShade{opacity:1;pointer-events:auto}
 .doc.wl .txt{height:9.4mm;flex:none;border-top:.4pt solid #8f8a80;padding:1mm 1.5mm 0;font-size:8.2pt;line-height:1.4;overflow:hidden}
 .doc.wl .T tr.blk>td.kind{padding:0 1mm;text-align:center;vertical-align:middle}
 .doc.wl .kind .am{display:block;font-size:7.4pt;font-weight:700;color:#6e6b64;margin-bottom:1mm}
-.doc.wl .kind b{display:block;font-size:9.6pt;font-weight:800;margin-bottom:1.4mm}
-.doc.wl .kind small{display:block;color:#6e6b64;font-size:7.4pt;line-height:1.45}
+.doc.wl .kind b{display:block;font-size:9.6pt;font-weight:800;margin-top:1.4mm}
+.doc.wl .kind small{display:block;color:#1c1c1a;font-size:7.8pt;line-height:1.45;word-break:keep-all}
 .doc.wl .T tr.blk>td.act{text-align:center;vertical-align:middle;font-weight:700}
 .doc.wl .fix{color:#0A7CFF}.doc.wl .stop{color:#b4362a}
 .doc.wl .T tr.blk>td.subw{padding:0}
