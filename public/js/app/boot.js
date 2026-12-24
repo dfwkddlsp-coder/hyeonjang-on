@@ -1,7 +1,8 @@
 // 현장ON — startup
 'use strict';
 /* ---------- boot ---------- */
-async function loadAll(){[W,E,V,A,VU,EC,PL,RC,SC,RK,SV,SR]=await Promise.all(STORE_NAMES.map(s=>DB.all(s)))}
+/* STORE_NAMES 순서 그대로 (core/store.js). 저장소를 더하면 여기도 더할 것(npm run check가 개수를 봄) — 빠지면 받은 기록이 다시 켤 때 안 보임 (2026-12-24 감시단 일지 WL) */
+async function loadAll(){[W,E,V,A,VU,EC,PL,RC,SC,RK,SV,SR,WL]=await Promise.all(STORE_NAMES.map(s=>DB.all(s)))}
 
 (async()=>{
   try{await DB.open()}catch(e){V$().innerHTML='<div class="card">이 브라우저에서 저장소를 열 수 없습니다. 시크릿 모드가 아닌 일반 창에서 열어주세요.</div>';return}

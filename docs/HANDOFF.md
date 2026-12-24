@@ -72,6 +72,7 @@ keep changes small and behavior-preserving unless the operator asks for more.
   `resyncAll` and pulls from 0 (`core/server.js`). `KEEP`/`OWN`/`WATCHER_HIDE`/`WCH_ID` and permissions feed it by themselves; any other
   new visibility rule must be added to `viewSig`. Test such changes with a device that holds old copies, not only a fresh login.
   Use `resyncAll()` rather than writing `lastSync` directly.
+- A new client store goes in `STORE_NAMES`/`STORE` (core/store.js) **and** in `loadAll` (app/boot.js); `npm run check` compares the counts. 2026-12-24: `WL` (감시단 일지) was missing there, so logs vanished after an app restart and a watcher reopening the day started from an empty log.
 - Sync pages hold 300 docs; tests must use the `syncAll` helper.
 - The double-tap guard (`core/ui.js`) must ignore `input,select,textarea,label`, or file pickers don't open.
 - Printing: don't add new named `@page`s (mixing one with `land` crashed Chrome's print preview). Pages are
